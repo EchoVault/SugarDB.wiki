@@ -3,7 +3,7 @@
 <html>
 	<head>
 		<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
-		<title>server: Go Coverage Report</title>
+		<title>memberlist: Go Coverage Report</title>
 		<style>
 			body {
 				background: black;
@@ -55,25 +55,47 @@
 			<div id="nav">
 				<select id="files">
 				
-				<option value="file0">github.com/echovault/echovault/src/mock/server/keyspace.go (75.8%)</option>
+				<option value="file0">github.com/echovault/echovault/src/memberlist/broadcast.go (0.0%)</option>
 				
-				<option value="file1">github.com/echovault/echovault/src/mock/server/modules.go (0.0%)</option>
+				<option value="file1">github.com/echovault/echovault/src/memberlist/delegate.go (0.0%)</option>
 				
-				<option value="file2">github.com/echovault/echovault/src/mock/server/server.go (25.0%)</option>
+				<option value="file2">github.com/echovault/echovault/src/memberlist/event_delegate.go (0.0%)</option>
 				
-				<option value="file3">github.com/echovault/echovault/src/modules/etc/commands.go (56.3%)</option>
+				<option value="file3">github.com/echovault/echovault/src/memberlist/memberlist.go (0.0%)</option>
 				
-				<option value="file4">github.com/echovault/echovault/src/modules/get/commands.go (72.9%)</option>
+				<option value="file4">github.com/echovault/echovault/src/modules/etc/commands.go (57.1%)</option>
 				
-				<option value="file5">github.com/echovault/echovault/src/modules/ping/commands.go (33.3%)</option>
+				<option value="file5">github.com/echovault/echovault/src/modules/get/commands.go (74.5%)</option>
 				
-				<option value="file6">github.com/echovault/echovault/src/modules/string/commands.go (0.0%)</option>
+				<option value="file6">github.com/echovault/echovault/src/modules/hash/commands.go (8.2%)</option>
 				
-				<option value="file7">github.com/echovault/echovault/src/utils/config.go (0.0%)</option>
+				<option value="file7">github.com/echovault/echovault/src/modules/ping/commands.go (36.4%)</option>
 				
-				<option value="file8">github.com/echovault/echovault/src/utils/mock.go (0.0%)</option>
+				<option value="file8">github.com/echovault/echovault/src/modules/string/commands.go (76.8%)</option>
 				
-				<option value="file9">github.com/echovault/echovault/src/utils/utils.go (12.5%)</option>
+				<option value="file9">github.com/echovault/echovault/src/raft/fms_snapshot.go (0.0%)</option>
+				
+				<option value="file10">github.com/echovault/echovault/src/raft/fsm.go (0.0%)</option>
+				
+				<option value="file11">github.com/echovault/echovault/src/raft/raft.go (0.0%)</option>
+				
+				<option value="file12">github.com/echovault/echovault/src/server/aof/aof.go (1.1%)</option>
+				
+				<option value="file13">github.com/echovault/echovault/src/server/cluster.go (6.2%)</option>
+				
+				<option value="file14">github.com/echovault/echovault/src/server/keyspace.go (67.5%)</option>
+				
+				<option value="file15">github.com/echovault/echovault/src/server/modules.go (0.0%)</option>
+				
+				<option value="file16">github.com/echovault/echovault/src/server/server.go (4.7%)</option>
+				
+				<option value="file17">github.com/echovault/echovault/src/server/snapshot/snapshot.go (1.6%)</option>
+				
+				<option value="file18">github.com/echovault/echovault/src/utils/config.go (0.0%)</option>
+				
+				<option value="file19">github.com/echovault/echovault/src/utils/mock.go (0.0%)</option>
+				
+				<option value="file20">github.com/echovault/echovault/src/utils/utils.go (15.6%)</option>
 				
 				</select>
 			</div>
@@ -87,163 +109,366 @@
 		</div>
 		<div id="content">
 		
-		<pre class="file" id="file0" style="display: none">package server
+		<pre class="file" id="file0" style="display: none">package memberlist
+
+import (
+        "encoding/json"
+        "fmt"
+        "github.com/hashicorp/memberlist"
+)
+
+type BroadcastMessage struct {
+        NodeMeta
+        Action      string   `json:"Action"`
+        Content     []byte   `json:"Content"`
+        ContentHash [16]byte `json:"ContentHash"`
+        ConnId      string   `json:"ConnId"`
+}
+
+// Invalidates Implements Broadcast interface
+func (broadcastMessage *BroadcastMessage) Invalidates(other memberlist.Broadcast) bool <span class="cov0" title="0">{
+        otherBroadcast, ok := other.(*BroadcastMessage)
+
+        if !ok </span><span class="cov0" title="0">{
+                return false
+        }</span>
+
+        <span class="cov0" title="0">switch broadcastMessage.Action </span>{
+        case "RaftJoin":<span class="cov0" title="0">
+                return broadcastMessage.Action == otherBroadcast.Action &amp;&amp;
+                        broadcastMessage.ServerID == otherBroadcast.ServerID</span>
+        case "MutateData":<span class="cov0" title="0">
+                return broadcastMessage.Action == otherBroadcast.Action &amp;&amp;
+                        broadcastMessage.ContentHash == otherBroadcast.ContentHash</span>
+        default:<span class="cov0" title="0">
+                return false</span>
+        }
+}
+
+// Message Implements Broadcast interface
+func (broadcastMessage *BroadcastMessage) Message() []byte <span class="cov0" title="0">{
+        msg, err := json.Marshal(broadcastMessage)
+
+        if err != nil </span><span class="cov0" title="0">{
+                fmt.Println(err)
+                return []byte{}
+        }</span>
+
+        <span class="cov0" title="0">return msg</span>
+}
+
+// Finished Implements Broadcast interface
+func (broadcastMessage *BroadcastMessage) Finished() {<span class="cov0" title="0">
+        // No-Op
+}</span>
+</pre>
+		
+		<pre class="file" id="file1" style="display: none">package memberlist
 
 import (
         "context"
-        "sync"
+        "encoding/json"
+        "fmt"
+        "github.com/echovault/echovault/src/utils"
+        "github.com/hashicorp/memberlist"
+        "github.com/hashicorp/raft"
         "time"
 )
 
-func (server *Server) KeyLock(ctx context.Context, key string) (bool, error) <span class="cov8" title="1">{
-        ticker := time.NewTicker(5 * time.Millisecond)
-        for </span><span class="cov8" title="1">{
-                select </span>{
-                default:<span class="cov8" title="1">
-                        ok := server.keyLocks[key].TryLock()
-                        if ok </span><span class="cov8" title="1">{
-                                return true, nil
-                        }</span>
-                case &lt;-ctx.Done():<span class="cov0" title="0">
-                        return false, context.Cause(ctx)</span>
-                }
-                <span class="cov0" title="0">&lt;-ticker.C</span>
+type Delegate struct {
+        options DelegateOpts
+}
+
+type DelegateOpts struct {
+        config         utils.Config
+        broadcastQueue *memberlist.TransmitLimitedQueue
+        addVoter       func(id raft.ServerID, address raft.ServerAddress, prevIndex uint64, timeout time.Duration) error
+        isRaftLeader   func() bool
+        applyMutate    func(ctx context.Context, cmd []string) ([]byte, error)
+}
+
+func NewDelegate(opts DelegateOpts) *Delegate <span class="cov0" title="0">{
+        return &amp;Delegate{
+                options: opts,
+        }
+}</span>
+
+// NodeMeta implements Delegate interface
+func (delegate *Delegate) NodeMeta(limit int) []byte <span class="cov0" title="0">{
+        meta := NodeMeta{
+                ServerID: raft.ServerID(delegate.options.config.ServerID),
+                RaftAddr: raft.ServerAddress(
+                        fmt.Sprintf("%s:%d", delegate.options.config.BindAddr, delegate.options.config.RaftBindPort)),
+                MemberlistAddr: fmt.Sprintf("%s:%d", delegate.options.config.BindAddr, delegate.options.config.MemberListBindPort),
+        }
+
+        b, err := json.Marshal(&amp;meta)
+
+        if err != nil </span><span class="cov0" title="0">{
+                return []byte("")
+        }</span>
+
+        <span class="cov0" title="0">return b</span>
+}
+
+// NotifyMsg implements Delegate interface
+func (delegate *Delegate) NotifyMsg(msgBytes []byte) <span class="cov0" title="0">{
+        var msg BroadcastMessage
+
+        if err := json.Unmarshal(msgBytes, &amp;msg); err != nil </span><span class="cov0" title="0">{
+                fmt.Print(err)
+                return
+        }</span>
+
+        <span class="cov0" title="0">switch msg.Action </span>{
+        case "RaftJoin":<span class="cov0" title="0">
+                // If the current node is not the cluster leader, re-broadcast the message
+                if !delegate.options.isRaftLeader() </span><span class="cov0" title="0">{
+                        delegate.options.broadcastQueue.QueueBroadcast(&amp;msg)
+                        return
+                }</span>
+                <span class="cov0" title="0">err := delegate.options.addVoter(msg.NodeMeta.ServerID, msg.NodeMeta.RaftAddr, 0, 0)
+                if err != nil </span><span class="cov0" title="0">{
+                        fmt.Println(err)
+                }</span>
+        case "MutateData":<span class="cov0" title="0">
+                // If the current node is not a cluster leader, re-broadcast the message
+                if !delegate.options.isRaftLeader() </span><span class="cov0" title="0">{
+                        delegate.options.broadcastQueue.QueueBroadcast(&amp;msg)
+                        return
+                }</span>
+                // Current node is the cluster leader, handle the mutation
+                <span class="cov0" title="0">ctx := context.WithValue(
+                        context.WithValue(context.Background(), utils.ContextServerID("ServerID"), string(msg.ServerID)),
+                        utils.ContextConnID("ConnectionID"), msg.ConnId)
+
+                cmd, err := utils.Decode(msg.Content)
+                if err != nil </span><span class="cov0" title="0">{
+                        // TODO: Log error to configured logger
+                        fmt.Println(err)
+                        return
+                }</span>
+
+                <span class="cov0" title="0">if _, err := delegate.options.applyMutate(ctx, cmd); err != nil </span><span class="cov0" title="0">{
+                        // TODO: Log error to configured logger
+                        fmt.Println(err)
+                }</span>
         }
 }
 
-func (server *Server) KeyUnlock(key string) <span class="cov8" title="1">{
-        server.keyLocks[key].Unlock()
+// GetBroadcasts implements Delegate interface
+func (delegate *Delegate) GetBroadcasts(overhead, limit int) [][]byte <span class="cov0" title="0">{
+        return delegate.options.broadcastQueue.GetBroadcasts(overhead, limit)
 }</span>
 
-func (server *Server) KeyRLock(ctx context.Context, key string) (bool, error) <span class="cov8" title="1">{
-        ticker := time.NewTicker(5 * time.Millisecond)
-        for </span><span class="cov8" title="1">{
-                select </span>{
-                default:<span class="cov8" title="1">
-                        ok := server.keyLocks[key].TryRLock()
-                        if ok </span><span class="cov8" title="1">{
-                                return true, nil
-                        }</span>
-                case &lt;-ctx.Done():<span class="cov0" title="0">
-                        return false, context.Cause(ctx)</span>
-                }
-                <span class="cov0" title="0">&lt;-ticker.C</span>
-        }
-}
-
-func (server *Server) KeyRUnlock(key string) <span class="cov8" title="1">{
-        server.keyLocks[key].RUnlock()
+// LocalState implements Delegate interface
+func (delegate *Delegate) LocalState(join bool) []byte <span class="cov0" title="0">{
+        // No-Op
+        return []byte("")
 }</span>
 
-func (server *Server) KeyExists(key string) bool <span class="cov8" title="1">{
-        return server.keyLocks[key] != nil
+// MergeRemoteState implements Delegate interface
+func (delegate *Delegate) MergeRemoteState(buf []byte, join bool) {<span class="cov0" title="0">
+        // No-Op
 }</span>
-
-func (server *Server) CreateKeyAndLock(ctx context.Context, key string) (bool, error) <span class="cov8" title="1">{
-        server.keyCreationLock.Lock()
-        defer server.keyCreationLock.Unlock()
-
-        if !server.KeyExists(key) </span><span class="cov8" title="1">{
-                keyLock := &amp;sync.RWMutex{}
-                keyLock.Lock()
-                server.keyLocks[key] = keyLock
-                return true, nil
-        }</span>
-
-        <span class="cov8" title="1">return server.KeyLock(ctx, key)</span>
-}
-
-func (server *Server) GetValue(key string) interface{} <span class="cov8" title="1">{
-        return server.store[key]
-}</span>
-
-func (server *Server) SetValue(ctx context.Context, key string, value interface{}) <span class="cov8" title="1">{
-        server.store[key] = value
-}</span>
-
-func (server *Server) GetState() map[string]interface{} <span class="cov0" title="0">{
-        data := make(map[string]interface{})
-        for k, v := range server.store </span><span class="cov0" title="0">{
-                data[k] = v
-        }</span>
-        <span class="cov0" title="0">return data</span>
-}
 </pre>
 		
-		<pre class="file" id="file1" style="display: none">package server
+		<pre class="file" id="file2" style="display: none">package memberlist
+
+import (
+        "encoding/json"
+        "fmt"
+        "github.com/hashicorp/memberlist"
+)
+
+type EventDelegate struct {
+        options EventDelegateOpts
+}
+
+type EventDelegateOpts struct {
+        incrementNodes   func()
+        decrementNodes   func()
+        removeRaftServer func(meta NodeMeta) error
+}
+
+func NewEventDelegate(opts EventDelegateOpts) *EventDelegate <span class="cov0" title="0">{
+        return &amp;EventDelegate{
+                options: opts,
+        }
+}</span>
+
+// NotifyJoin implements EventDelegate interface
+func (eventDelegate *EventDelegate) NotifyJoin(node *memberlist.Node) <span class="cov0" title="0">{
+        eventDelegate.options.incrementNodes()
+}</span>
+
+// NotifyLeave implements EventDelegate interface
+func (eventDelegate *EventDelegate) NotifyLeave(node *memberlist.Node) <span class="cov0" title="0">{
+        eventDelegate.options.decrementNodes()
+
+        var meta NodeMeta
+
+        err := json.Unmarshal(node.Meta, &amp;meta)
+
+        if err != nil </span><span class="cov0" title="0">{
+                fmt.Println("Could not get leaving node's metadata.")
+                return
+        }</span>
+
+        <span class="cov0" title="0">err = eventDelegate.options.removeRaftServer(meta)
+
+        if err != nil </span><span class="cov0" title="0">{
+                fmt.Println(err)
+        }</span>
+}
+
+// NotifyUpdate implements EventDelegate interface
+func (eventDelegate *EventDelegate) NotifyUpdate(node *memberlist.Node) {<span class="cov0" title="0">
+        // No-Op
+}</span>
+</pre>
+		
+		<pre class="file" id="file3" style="display: none">package memberlist
 
 import (
         "context"
+        "crypto/md5"
+        "fmt"
+        "log"
+        "time"
+
         "github.com/echovault/echovault/src/utils"
+        "github.com/hashicorp/memberlist"
+        "github.com/hashicorp/raft"
+        "github.com/sethvargo/go-retry"
 )
 
-func (server *Server) GetAllCommands(ctx context.Context) []utils.Command <span class="cov0" title="0">{
-        return []utils.Command{}
-}</span>
-
-func (server *Server) GetACL() interface{} <span class="cov0" title="0">{
-        return nil
-}</span>
-
-func (server *Server) GetPubSub() interface{} <span class="cov0" title="0">{
-        return nil
-}</span>
-</pre>
-		
-		<pre class="file" id="file2" style="display: none">package server
-
-import (
-        "sync"
-)
-
-type Server struct {
-        store           map[string]interface{}
-        keyLocks        map[string]*sync.RWMutex
-        keyCreationLock *sync.Mutex
+type NodeMeta struct {
+        ServerID       raft.ServerID      `json:"ServerID"`
+        MemberlistAddr string             `json:"MemberlistAddr"`
+        RaftAddr       raft.ServerAddress `json:"RaftAddr"`
 }
 
-func NewMockServer() *Server <span class="cov8" title="1">{
-        return &amp;Server{
-                store:           make(map[string]interface{}),
-                keyLocks:        make(map[string]*sync.RWMutex),
-                keyCreationLock: &amp;sync.Mutex{},
+type MemberlistOpts struct {
+        Config           utils.Config
+        HasJoinedCluster func() bool
+        AddVoter         func(id raft.ServerID, address raft.ServerAddress, prevIndex uint64, timeout time.Duration) error
+        RemoveRaftServer func(meta NodeMeta) error
+        IsRaftLeader     func() bool
+        ApplyMutate      func(ctx context.Context, cmd []string) ([]byte, error)
+}
+
+type MemberList struct {
+        options        MemberlistOpts
+        broadcastQueue *memberlist.TransmitLimitedQueue
+        numOfNodes     int
+        memberList     *memberlist.Memberlist
+}
+
+func NewMemberList(opts MemberlistOpts) *MemberList <span class="cov0" title="0">{
+        return &amp;MemberList{
+                options:        opts,
+                broadcastQueue: new(memberlist.TransmitLimitedQueue),
+                numOfNodes:     0,
         }
 }</span>
 
-func (server *Server) TakeSnapshot() error <span class="cov0" title="0">{
-        return nil
+func (m *MemberList) MemberListInit(ctx context.Context) <span class="cov0" title="0">{
+        cfg := memberlist.DefaultLocalConfig()
+        cfg.BindAddr = m.options.Config.BindAddr
+        cfg.BindPort = int(m.options.Config.MemberListBindPort)
+        cfg.Delegate = NewDelegate(DelegateOpts{
+                config:         m.options.Config,
+                broadcastQueue: m.broadcastQueue,
+                addVoter:       m.options.AddVoter,
+                isRaftLeader:   m.options.IsRaftLeader,
+                applyMutate:    m.options.ApplyMutate,
+        })
+        cfg.Events = NewEventDelegate(EventDelegateOpts{
+                incrementNodes:   func() </span><span class="cov0" title="0">{ m.numOfNodes += 1 }</span>,
+                decrementNodes:   func() <span class="cov0" title="0">{ m.numOfNodes -= 1 }</span>,
+                removeRaftServer: m.options.RemoveRaftServer,
+        })
+
+        <span class="cov0" title="0">m.broadcastQueue.RetransmitMult = 1
+        m.broadcastQueue.NumNodes = func() int </span><span class="cov0" title="0">{
+                return m.numOfNodes
+        }</span>
+
+        <span class="cov0" title="0">list, err := memberlist.Create(cfg)
+        m.memberList = list
+
+        if err != nil </span><span class="cov0" title="0">{
+                log.Fatal(err)
+        }</span>
+
+        <span class="cov0" title="0">if m.options.Config.JoinAddr != "" </span><span class="cov0" title="0">{
+                backoffPolicy := utils.RetryBackoff(retry.NewFibonacci(1*time.Second), 5, 200*time.Millisecond, 0, 0)
+
+                err := retry.Do(ctx, backoffPolicy, func(ctx context.Context) error </span><span class="cov0" title="0">{
+                        _, err := list.Join([]string{m.options.Config.JoinAddr})
+                        if err != nil </span><span class="cov0" title="0">{
+                                return retry.RetryableError(err)
+                        }</span>
+                        <span class="cov0" title="0">return nil</span>
+                })
+
+                <span class="cov0" title="0">if err != nil </span><span class="cov0" title="0">{
+                        log.Fatal(err)
+                }</span>
+
+                <span class="cov0" title="0">m.broadcastRaftAddress(ctx)</span>
+        }
+}
+
+func (m *MemberList) broadcastRaftAddress(ctx context.Context) <span class="cov0" title="0">{
+        msg := BroadcastMessage{
+                Action: "RaftJoin",
+                NodeMeta: NodeMeta{
+                        ServerID: raft.ServerID(m.options.Config.ServerID),
+                        RaftAddr: raft.ServerAddress(fmt.Sprintf("%s:%d",
+                                m.options.Config.BindAddr, m.options.Config.RaftBindPort)),
+                },
+        }
+        m.broadcastQueue.QueueBroadcast(&amp;msg)
 }</span>
 
-func (server *Server) StartSnapshot() {<span class="cov0" title="0">
-        // No-Op
+func (m *MemberList) ForwardDataMutation(ctx context.Context, cmd []byte) <span class="cov0" title="0">{
+        // This function is only called by non-leaders
+        // It uses the broadcast queue to forward a data mutation within the cluster
+        connId, _ := ctx.Value(utils.ContextConnID("ConnectionID")).(string)
+        m.broadcastQueue.QueueBroadcast(&amp;BroadcastMessage{
+                Action:      "MutateData",
+                Content:     cmd,
+                ContentHash: md5.Sum(cmd),
+                ConnId:      connId,
+                NodeMeta: NodeMeta{
+                        ServerID: raft.ServerID(m.options.Config.ServerID),
+                        RaftAddr: raft.ServerAddress(fmt.Sprintf("%s:%d",
+                                m.options.Config.BindAddr, m.options.Config.RaftBindPort)),
+                },
+        })
 }</span>
 
-func (server *Server) FinishSnapshot() {<span class="cov0" title="0">
-        // No-Op
-}</span>
+func (m *MemberList) MemberListShutdown(ctx context.Context) <span class="cov0" title="0">{
+        // Gracefully leave memberlist cluster
+        err := m.memberList.Leave(500 * time.Millisecond)
 
-func (server *Server) SetLatestSnapshot(msec int64) {<span class="cov0" title="0">
-        // No-Op
-}</span>
+        if err != nil </span><span class="cov0" title="0">{
+                log.Fatal("Could not gracefully leave memberlist cluster")
+        }</span>
 
-func (server *Server) GetLatestSnapshot() int64 <span class="cov0" title="0">{
-        return 0
-}</span>
+        <span class="cov0" title="0">err = m.memberList.Shutdown()
 
-func (server *Server) StartRewriteAOF() {<span class="cov0" title="0">
-        // No-Op
-}</span>
+        if err != nil </span><span class="cov0" title="0">{
+                log.Fatal("Could not gracefully shutdown memberlist background maintenance")
+        }</span>
 
-func (server *Server) FinishRewriteAOF() {<span class="cov0" title="0">
-        // No-Op
-}</span>
-
-func (server *Server) RewriteAOF() error <span class="cov0" title="0">{
-        return nil
-}</span>
+        <span class="cov0" title="0">fmt.Println("Successfully shutdown memberlist")</span>
+}
 </pre>
 		
-		<pre class="file" id="file3" style="display: none">package etc
+		<pre class="file" id="file4" style="display: none">package etc
 
 import (
         "context"
@@ -385,64 +610,58 @@ func handleMSet(ctx context.Context, cmd []string, server utils.Server, conn *ne
         <span class="cov8" title="1">return []byte(utils.OK_RESPONSE), nil</span>
 }
 
-func NewModule() Plugin <span class="cov0" title="0">{
-        SetModule := Plugin{
-                name:        "OtherCommands",
-                description: "Handle basic SET commands",
-                commands: []utils.Command{
-                        {
-                                Command:     "set",
-                                Categories:  []string{utils.WriteCategory, utils.SlowCategory},
-                                Description: "(SET key value) Set the value of a key, considering the value's type.",
-                                Sync:        true,
-                                KeyExtractionFunc: func(cmd []string) ([]string, error) </span><span class="cov0" title="0">{
-                                        if len(cmd) != 3 </span><span class="cov0" title="0">{
-                                                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
-                                        }</span>
-                                        <span class="cov0" title="0">return []string{cmd[1]}, nil</span>
-                                },
-                                HandlerFunc: handleSet,
+func Commands() []utils.Command <span class="cov0" title="0">{
+        return []utils.Command{
+                {
+                        Command:     "set",
+                        Categories:  []string{utils.WriteCategory, utils.SlowCategory},
+                        Description: "(SET key value) Set the value of a key, considering the value's type.",
+                        Sync:        true,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) </span><span class="cov0" title="0">{
+                                if len(cmd) != 3 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return []string{cmd[1]}, nil</span>
                         },
-                        {
-                                Command:     "setnx",
-                                Categories:  []string{utils.WriteCategory, utils.SlowCategory},
-                                Description: "(SETNX key value) Set the key/value only if the key doesn't exist.",
-                                Sync:        true,
-                                KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
-                                        if len(cmd) != 3 </span><span class="cov0" title="0">{
-                                                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
-                                        }</span>
-                                        <span class="cov0" title="0">return []string{cmd[1]}, nil</span>
-                                },
-                                HandlerFunc: handleSetNX,
+                        HandlerFunc: handleSet,
+                },
+                {
+                        Command:     "setnx",
+                        Categories:  []string{utils.WriteCategory, utils.SlowCategory},
+                        Description: "(SETNX key value) Set the key/value only if the key doesn't exist.",
+                        Sync:        true,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) != 3 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return []string{cmd[1]}, nil</span>
                         },
-                        {
-                                Command:     "mset",
-                                Categories:  []string{utils.WriteCategory, utils.SlowCategory},
-                                Description: "(MSET key value [key value ...]) Automatically etc or modify multiple key/value pairs.",
-                                Sync:        true,
-                                KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
-                                        if len(cmd[1:])%2 != 0 </span><span class="cov0" title="0">{
-                                                return nil, errors.New("each key must be paired with a value")
+                        HandlerFunc: handleSetNX,
+                },
+                {
+                        Command:     "mset",
+                        Categories:  []string{utils.WriteCategory, utils.SlowCategory},
+                        Description: "(MSET key value [key value ...]) Automatically etc or modify multiple key/value pairs.",
+                        Sync:        true,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd[1:])%2 != 0 </span><span class="cov0" title="0">{
+                                        return nil, errors.New("each key must be paired with a value")
+                                }</span>
+                                <span class="cov0" title="0">var keys []string
+                                for i, key := range cmd[1:] </span><span class="cov0" title="0">{
+                                        if i%2 == 0 </span><span class="cov0" title="0">{
+                                                keys = append(keys, key)
                                         }</span>
-                                        <span class="cov0" title="0">var keys []string
-                                        for i, key := range cmd[1:] </span><span class="cov0" title="0">{
-                                                if i%2 == 0 </span><span class="cov0" title="0">{
-                                                        keys = append(keys, key)
-                                                }</span>
-                                        }
-                                        <span class="cov0" title="0">return keys, nil</span>
-                                },
-                                HandlerFunc: handleMSet,
+                                }
+                                <span class="cov0" title="0">return keys, nil</span>
                         },
+                        HandlerFunc: handleMSet,
                 },
         }
-
-        <span class="cov0" title="0">return SetModule</span>
 }
 </pre>
 		
-		<pre class="file" id="file4" style="display: none">package get
+		<pre class="file" id="file5" style="display: none">package get
 
 import (
         "context"
@@ -540,44 +759,809 @@ func handleMGet(ctx context.Context, cmd []string, server utils.Server, conn *ne
         return bytes, nil</span>
 }
 
-func NewModule() Plugin <span class="cov0" title="0">{
-        GetModule := Plugin{
-                name: "GetCommands",
-                commands: []utils.Command{
-                        {
-                                Command:     "get",
-                                Categories:  []string{utils.ReadCategory, utils.FastCategory},
-                                Description: "(GET key) Get the value at the specified key.",
-                                Sync:        false,
-                                KeyExtractionFunc: func(cmd []string) ([]string, error) </span><span class="cov0" title="0">{
-                                        if len(cmd) != 2 </span><span class="cov0" title="0">{
-                                                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
-                                        }</span>
-                                        <span class="cov0" title="0">return []string{cmd[1]}, nil</span>
-                                },
-                                HandlerFunc: handleGet,
+func Commands() []utils.Command <span class="cov0" title="0">{
+        return []utils.Command{
+                {
+                        Command:     "get",
+                        Categories:  []string{utils.ReadCategory, utils.FastCategory},
+                        Description: "(GET key) Get the value at the specified key.",
+                        Sync:        false,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) </span><span class="cov0" title="0">{
+                                if len(cmd) != 2 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return []string{cmd[1]}, nil</span>
                         },
-                        {
-                                Command:     "mget",
-                                Categories:  []string{utils.ReadCategory, utils.FastCategory},
-                                Description: "(MGET key1 [key2]) Get multiple values from the specified keys.",
-                                Sync:        false,
-                                KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
-                                        if len(cmd) &lt; 2 </span><span class="cov0" title="0">{
-                                                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
-                                        }</span>
-                                        <span class="cov0" title="0">return cmd[1:], nil</span>
-                                },
-                                HandlerFunc: handleMGet,
-                        },
+                        HandlerFunc: handleGet,
                 },
-                description: "Handle basic GET and MGET commands",
+                {
+                        Command:     "mget",
+                        Categories:  []string{utils.ReadCategory, utils.FastCategory},
+                        Description: "(MGET key1 [key2]) Get multiple values from the specified keys.",
+                        Sync:        false,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) &lt; 2 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return cmd[1:], nil</span>
+                        },
+                        HandlerFunc: handleMGet,
+                },
         }
-        <span class="cov0" title="0">return GetModule</span>
 }
 </pre>
 		
-		<pre class="file" id="file5" style="display: none">package ping
+		<pre class="file" id="file6" style="display: none">package hash
+
+import (
+        "context"
+        "errors"
+        "fmt"
+        "github.com/echovault/echovault/src/utils"
+        "math/rand"
+        "net"
+        "slices"
+        "strconv"
+        "strings"
+)
+
+type Plugin struct {
+        name        string
+        commands    []utils.Command
+        description string
+}
+
+func (p Plugin) Name() string <span class="cov0" title="0">{
+        return p.name
+}</span>
+
+func (p Plugin) Commands() []utils.Command <span class="cov0" title="0">{
+        return p.commands
+}</span>
+
+func (p Plugin) Description() string <span class="cov0" title="0">{
+        return p.description
+}</span>
+
+func handleHSET(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
+        if len(cmd) &lt; 4 </span><span class="cov8" title="1">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov8" title="1">key := cmd[1]
+        entries := make(map[string]interface{})
+
+        if len(cmd[2:])%2 != 0 </span><span class="cov8" title="1">{
+                return nil, errors.New("each field must have a corresponding value")
+        }</span>
+
+        <span class="cov8" title="1">for i := 2; i &lt;= len(cmd)-2; i += 2 </span><span class="cov8" title="1">{
+                entries[cmd[i]] = utils.AdaptType(cmd[i+1])
+        }</span>
+
+        <span class="cov8" title="1">if !server.KeyExists(key) </span><span class="cov8" title="1">{
+                _, err := server.CreateKeyAndLock(ctx, key)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                <span class="cov8" title="1">defer server.KeyUnlock(key)
+                server.SetValue(ctx, key, entries)
+                return []byte(fmt.Sprintf(":%d\r\n\r\n", len(entries))), nil</span>
+        }
+
+        <span class="cov8" title="1">_, err := server.KeyLock(ctx, key)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">defer server.KeyUnlock(key)
+
+        hash, ok := server.GetValue(key).(map[string]interface{})
+        if !ok </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("value at %s is not a hash", key)
+        }</span>
+
+        <span class="cov8" title="1">count := 0
+        for field, value := range entries </span><span class="cov8" title="1">{
+                if strings.EqualFold(cmd[0], "hsetnx") </span><span class="cov8" title="1">{
+                        if hash[field] == nil </span><span class="cov8" title="1">{
+                                hash[field] = value
+                                count += 1
+                        }</span>
+                        <span class="cov8" title="1">continue</span>
+                }
+                <span class="cov8" title="1">hash[field] = value
+                count += 1</span>
+        }
+        <span class="cov8" title="1">server.SetValue(ctx, key, hash)
+
+        return []byte(fmt.Sprintf(":%d\r\n\r\n", count)), nil</span>
+}
+
+func handleHGET(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
+        if len(cmd) &lt; 3 </span><span class="cov0" title="0">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov0" title="0">key := cmd[1]
+        fields := cmd[2:]
+
+        if !server.KeyExists(key) </span><span class="cov0" title="0">{
+                return []byte("$-1\r\n\r\n"), nil
+        }</span>
+
+        <span class="cov0" title="0">_, err := server.KeyRLock(ctx, key)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">defer server.KeyRUnlock(key)
+
+        hash, ok := server.GetValue(key).(map[string]interface{})
+        if !ok </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("value at %s is not a hash", key)
+        }</span>
+
+        <span class="cov0" title="0">var value interface{}
+
+        res := fmt.Sprintf("*%d\r\n", len(fields))
+        for _, field := range fields </span><span class="cov0" title="0">{
+                value = hash[field]
+                if value == nil </span><span class="cov0" title="0">{
+                        res += "$-1\r\n"
+                        continue</span>
+                }
+                <span class="cov0" title="0">if s, ok := value.(string); ok </span><span class="cov0" title="0">{
+                        res += fmt.Sprintf("$%d\r\n%s\r\n", len(s), s)
+                        continue</span>
+                }
+                <span class="cov0" title="0">if d, ok := value.(int); ok </span><span class="cov0" title="0">{
+                        res += fmt.Sprintf(":%d\r\n", d)
+                        continue</span>
+                }
+                <span class="cov0" title="0">if f, ok := value.(float64); ok </span><span class="cov0" title="0">{
+                        fs := strconv.FormatFloat(f, 'f', -1, 64)
+                        res += fmt.Sprintf("$%d\r\n%s\r\n", len(fs), fs)
+                        continue</span>
+                }
+                <span class="cov0" title="0">res += fmt.Sprintf("$-1\r\n")</span>
+        }
+        <span class="cov0" title="0">res += "\r\n"
+
+        return []byte(res), nil</span>
+}
+
+func handleHSTRLEN(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
+        if len(cmd) &lt; 3 </span><span class="cov0" title="0">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov0" title="0">key := cmd[1]
+        fields := cmd[2:]
+
+        if !server.KeyExists(key) </span><span class="cov0" title="0">{
+                return []byte("$-1\r\n\r\n"), nil
+        }</span>
+
+        <span class="cov0" title="0">_, err := server.KeyRLock(ctx, key)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">defer server.KeyRUnlock(key)
+
+        hash, ok := server.GetValue(key).(map[string]interface{})
+        if !ok </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("value at %s is not a hash", key)
+        }</span>
+
+        <span class="cov0" title="0">var value interface{}
+
+        res := fmt.Sprintf("*%d\r\n", len(fields))
+        for _, field := range fields </span><span class="cov0" title="0">{
+                value = hash[field]
+                if value == nil </span><span class="cov0" title="0">{
+                        res += ":0\r\n"
+                        continue</span>
+                }
+                <span class="cov0" title="0">if s, ok := value.(string); ok </span><span class="cov0" title="0">{
+                        res += fmt.Sprintf(":%d\r\n", len(s))
+                        continue</span>
+                }
+                <span class="cov0" title="0">if f, ok := value.(float64); ok </span><span class="cov0" title="0">{
+                        fs := strconv.FormatFloat(f, 'f', -1, 64)
+                        res += fmt.Sprintf(":%d\r\n", len(fs))
+                        continue</span>
+                }
+                <span class="cov0" title="0">if d, ok := value.(int); ok </span><span class="cov0" title="0">{
+                        res += fmt.Sprintf(":%d\r\n", d)
+                        continue</span>
+                }
+                <span class="cov0" title="0">res += ":0\r\n"</span>
+        }
+        <span class="cov0" title="0">res += "\r\n"
+
+        return []byte(res), nil</span>
+}
+
+func handleHVALS(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
+        if len(cmd) != 2 </span><span class="cov0" title="0">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+        <span class="cov0" title="0">key := cmd[1]
+
+        if !server.KeyExists(key) </span><span class="cov0" title="0">{
+                return []byte("*0\r\n\r\n"), nil
+        }</span>
+
+        <span class="cov0" title="0">_, err := server.KeyRLock(ctx, key)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">defer server.KeyRUnlock(key)
+
+        hash, ok := server.GetValue(key).(map[string]interface{})
+        if !ok </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("value at %s is not a hash", key)
+        }</span>
+
+        <span class="cov0" title="0">res := fmt.Sprintf("*%d\r\n", len(hash))
+        for _, val := range hash </span><span class="cov0" title="0">{
+                if s, ok := val.(string); ok </span><span class="cov0" title="0">{
+                        res += fmt.Sprintf("$%d\r\n%s\r\n", len(s), s)
+                        continue</span>
+                }
+                <span class="cov0" title="0">if f, ok := val.(float64); ok </span><span class="cov0" title="0">{
+                        fs := strconv.FormatFloat(f, 'f', -1, 64)
+                        res += fmt.Sprintf("$%d\r\n%s\r\n", len(fs), fs)
+                        continue</span>
+                }
+                <span class="cov0" title="0">if d, ok := val.(int); ok </span><span class="cov0" title="0">{
+                        res += fmt.Sprintf(":%d\r\n", d)
+                }</span>
+        }
+        <span class="cov0" title="0">res += "\r\n"
+
+        return []byte(res), nil</span>
+}
+
+func handleHRANDFIELD(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
+        if len(cmd) &lt; 2 || len(cmd) &gt; 4 </span><span class="cov0" title="0">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov0" title="0">key := cmd[1]
+
+        count := 1
+        if len(cmd) &gt;= 3 </span><span class="cov0" title="0">{
+                c, err := strconv.Atoi(cmd[2])
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, errors.New("count must be an integer")
+                }</span>
+                <span class="cov0" title="0">if c == 0 </span><span class="cov0" title="0">{
+                        return []byte("*0\r\n\r\n"), nil
+                }</span>
+                <span class="cov0" title="0">count = c</span>
+        }
+
+        <span class="cov0" title="0">withvalues := false
+        if len(cmd) == 4 </span><span class="cov0" title="0">{
+                if strings.EqualFold(cmd[3], "withvalues") </span><span class="cov0" title="0">{
+                        withvalues = true
+                }</span> else<span class="cov0" title="0"> {
+                        return nil, errors.New("result modifier must be withvalues")
+                }</span>
+        }
+
+        <span class="cov0" title="0">if !server.KeyExists(key) </span><span class="cov0" title="0">{
+                return []byte("*0\r\n\r\n"), nil
+        }</span>
+
+        <span class="cov0" title="0">if _, err := server.KeyRLock(ctx, key); err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">defer server.KeyRUnlock(key)
+
+        hash, ok := server.GetValue(key).(map[string]interface{})
+        if !ok </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("value at %s is not a hash", key)
+        }</span>
+
+        // If count is the &gt;= hash length, then return the entire hash
+        <span class="cov0" title="0">if count &gt;= len(hash) </span><span class="cov0" title="0">{
+                res := fmt.Sprintf("*%d\r\n", len(hash))
+                if withvalues </span><span class="cov0" title="0">{
+                        res = fmt.Sprintf("*%d\r\n", len(hash)*2)
+                }</span>
+                <span class="cov0" title="0">for field, value := range hash </span><span class="cov0" title="0">{
+                        res += fmt.Sprintf("$%d\r\n%s\r\n", len(field), field)
+                        if withvalues </span><span class="cov0" title="0">{
+                                if s, ok := value.(string); ok </span><span class="cov0" title="0">{
+                                        res += fmt.Sprintf("$%d\r\n%s\r\n", len(s), s)
+                                        continue</span>
+                                }
+                                <span class="cov0" title="0">if f, ok := value.(float64); ok </span><span class="cov0" title="0">{
+                                        fs := strconv.FormatFloat(f, 'f', -1, 64)
+                                        res += fmt.Sprintf("$%d\r\n%s\r\n", len(fs), fs)
+                                        continue</span>
+                                }
+                                <span class="cov0" title="0">if d, ok := value.(int); ok </span><span class="cov0" title="0">{
+                                        res += fmt.Sprintf(":%d\r\n", d)
+                                        continue</span>
+                                }
+                        }
+                }
+                <span class="cov0" title="0">res += "\r\n"
+                return []byte(res), nil</span>
+        }
+
+        // Get all the fields
+        <span class="cov0" title="0">var fields []string
+        for field, _ := range hash </span><span class="cov0" title="0">{
+                fields = append(fields, field)
+        }</span>
+
+        // Pluck fields and return them
+        <span class="cov0" title="0">var pluckedFields []string
+        var n int
+        for i := 0; i &lt; utils.AbsInt(count); i++ </span><span class="cov0" title="0">{
+                n = rand.Intn(len(fields))
+                pluckedFields = append(pluckedFields, fields[n])
+                // If count is positive, remove the current field from list of fields
+                if count &gt; 0 </span><span class="cov0" title="0">{
+                        fields = slices.DeleteFunc(fields, func(s string) bool </span><span class="cov0" title="0">{
+                                return s == fields[n]
+                        }</span>)
+                }
+        }
+
+        <span class="cov0" title="0">res := fmt.Sprintf("*%d\r\n", len(pluckedFields))
+        if withvalues </span><span class="cov0" title="0">{
+                res = fmt.Sprintf("*%d\r\n", len(pluckedFields)*2)
+        }</span>
+        <span class="cov0" title="0">for _, field := range pluckedFields </span><span class="cov0" title="0">{
+                res += fmt.Sprintf("$%d\r\n%s\r\n", len(field), field)
+                if withvalues </span><span class="cov0" title="0">{
+                        if s, ok := hash[field].(string); ok </span><span class="cov0" title="0">{
+                                res += fmt.Sprintf("$%d\r\n%s\r\n", len(s), s)
+                                continue</span>
+                        }
+                        <span class="cov0" title="0">if f, ok := hash[field].(float64); ok </span><span class="cov0" title="0">{
+                                fs := strconv.FormatFloat(f, 'f', -1, 64)
+                                res += fmt.Sprintf("$%d\r\n%s\r\n", len(fs), fs)
+                                continue</span>
+                        }
+                        <span class="cov0" title="0">if d, ok := hash[field].(int); ok </span><span class="cov0" title="0">{
+                                res += fmt.Sprintf(":%d\r\n", d)
+                                continue</span>
+                        }
+                }
+        }
+        <span class="cov0" title="0">res += "\r\n"
+
+        return []byte(res), nil</span>
+}
+
+func handleHLEN(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
+        if len(cmd) != 2 </span><span class="cov0" title="0">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov0" title="0">key := cmd[1]
+
+        if !server.KeyExists(key) </span><span class="cov0" title="0">{
+                return []byte(":0\r\n\r\n"), nil
+        }</span>
+
+        <span class="cov0" title="0">if _, err := server.KeyRLock(ctx, key); err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">defer server.KeyRUnlock(key)
+
+        hash, ok := server.GetValue(key).(map[string]interface{})
+        if !ok </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("value at %s is not a hash", key)
+        }</span>
+
+        <span class="cov0" title="0">return []byte(fmt.Sprintf(":%d\r\n\r\n", len(hash))), nil</span>
+}
+
+func handleHKEYS(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
+        if len(cmd) != 2 </span><span class="cov0" title="0">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov0" title="0">key := cmd[1]
+
+        if !server.KeyExists(key) </span><span class="cov0" title="0">{
+                return []byte("*0\r\n\r\n"), nil
+        }</span>
+
+        <span class="cov0" title="0">if _, err := server.KeyRLock(ctx, key); err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">defer server.KeyRUnlock(key)
+
+        hash, ok := server.GetValue(key).(map[string]interface{})
+        if !ok </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("value at %s is not a hash", key)
+        }</span>
+
+        <span class="cov0" title="0">res := fmt.Sprintf("*%d\r\n", len(hash))
+        for field, _ := range hash </span><span class="cov0" title="0">{
+                res += fmt.Sprintf("$%d\r\n%s\r\n", len(field), field)
+        }</span>
+        <span class="cov0" title="0">res += "\r\n"
+
+        return []byte(res), nil</span>
+}
+
+func handleINCRBY(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
+        if len(cmd) != 4 </span><span class="cov0" title="0">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov0" title="0">key := cmd[1]
+        field := cmd[2]
+
+        var intIncrement int
+        var floatIncrement float64
+        if strings.EqualFold(cmd[0], "hincrbyfloat") </span><span class="cov0" title="0">{
+                f, err := strconv.ParseFloat(cmd[3], 64)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, errors.New("increment must be a float")
+                }</span>
+                <span class="cov0" title="0">floatIncrement = f</span>
+        } else<span class="cov0" title="0"> {
+                i, err := strconv.Atoi(cmd[3])
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, errors.New("increment must be an integer")
+                }</span>
+                <span class="cov0" title="0">intIncrement = i</span>
+        }
+
+        <span class="cov0" title="0">if !server.KeyExists(key) </span><span class="cov0" title="0">{
+                if _, err := server.CreateKeyAndLock(ctx, key); err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                <span class="cov0" title="0">defer server.KeyUnlock(key)
+                hash := make(map[string]interface{})
+                if strings.EqualFold(cmd[0], "hincrbyfloat") </span><span class="cov0" title="0">{
+                        hash[field] = floatIncrement
+                        server.SetValue(ctx, key, hash)
+                        return []byte(fmt.Sprintf("+%s\r\n\r\n", strconv.FormatFloat(floatIncrement, 'f', -1, 64))), nil
+                }</span> else<span class="cov0" title="0"> {
+                        hash[field] = intIncrement
+                        server.SetValue(ctx, key, hash)
+                        return []byte(fmt.Sprintf(":%d\r\n\r\n", intIncrement)), nil
+                }</span>
+        }
+
+        <span class="cov0" title="0">if _, err := server.KeyLock(ctx, key); err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">defer server.KeyUnlock(key)
+
+        hash, ok := server.GetValue(key).(map[string]interface{})
+        if !ok </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("value at %s is not a hash", key)
+        }</span>
+
+        <span class="cov0" title="0">if hash[field] == nil </span><span class="cov0" title="0">{
+                hash[field] = 0
+        }</span>
+
+        <span class="cov0" title="0">switch hash[field].(type) </span>{
+        default:<span class="cov0" title="0">
+                return nil, errors.New("hash value is not an integer")</span>
+        case int:<span class="cov0" title="0">
+                i, _ := hash[field].(int)
+                if strings.EqualFold(cmd[0], "hincrbyfloat") </span><span class="cov0" title="0">{
+                        hash[field] = float64(i) + floatIncrement
+                }</span> else<span class="cov0" title="0"> {
+                        hash[field] = i + intIncrement
+                }</span>
+        case float64:<span class="cov0" title="0">
+                f, _ := hash[field].(float64)
+                if strings.EqualFold(cmd[0], "hincrbyfloat") </span><span class="cov0" title="0">{
+                        hash[field] = f + floatIncrement
+                }</span> else<span class="cov0" title="0"> {
+                        hash[field] = f + float64(intIncrement)
+                }</span>
+        }
+
+        <span class="cov0" title="0">server.SetValue(ctx, key, hash)
+
+        if f, ok := hash[field].(float64); ok </span><span class="cov0" title="0">{
+                return []byte(fmt.Sprintf("+%s\r\n\r\n", strconv.FormatFloat(f, 'f', -1, 64))), nil
+        }</span>
+
+        <span class="cov0" title="0">i, _ := hash[field].(int)
+        return []byte(fmt.Sprintf(":%d\r\n\r\n", i)), nil</span>
+}
+
+func handleHGETALL(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
+        if len(cmd) != 2 </span><span class="cov0" title="0">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov0" title="0">key := cmd[1]
+
+        if !server.KeyExists(key) </span><span class="cov0" title="0">{
+                return []byte("*0\r\n\r\n"), nil
+        }</span>
+
+        <span class="cov0" title="0">if _, err := server.KeyRLock(ctx, key); err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">defer server.KeyRUnlock(key)
+
+        hash, ok := server.GetValue(key).(map[string]interface{})
+        if !ok </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("value at %s is not a hash", key)
+        }</span>
+
+        <span class="cov0" title="0">res := fmt.Sprintf("*%d\r\n", len(hash)*2)
+        for field, value := range hash </span><span class="cov0" title="0">{
+                res += fmt.Sprintf("$%d\r\n%s\r\n", len(field), field)
+                if s, ok := value.(string); ok </span><span class="cov0" title="0">{
+                        res += fmt.Sprintf("$%d\r\n%s\r\n", len(s), s)
+                }</span>
+                <span class="cov0" title="0">if f, ok := value.(float64); ok </span><span class="cov0" title="0">{
+                        fs := strconv.FormatFloat(f, 'f', -1, 64)
+                        res += fmt.Sprintf("$%d\r\n%s\r\n", len(fs), fs)
+                }</span>
+                <span class="cov0" title="0">if d, ok := value.(int); ok </span><span class="cov0" title="0">{
+                        res += fmt.Sprintf(":%d\r\n", d)
+                }</span>
+        }
+        <span class="cov0" title="0">res += "\r\n"
+
+        return []byte(res), nil</span>
+}
+
+func handleHEXISTS(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
+        if len(cmd) != 3 </span><span class="cov0" title="0">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov0" title="0">key := cmd[1]
+        field := cmd[2]
+
+        if !server.KeyExists(key) </span><span class="cov0" title="0">{
+                return []byte(":0\r\n\r\n"), nil
+        }</span>
+
+        <span class="cov0" title="0">if _, err := server.KeyRLock(ctx, key); err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">defer server.KeyRUnlock(key)
+
+        hash, ok := server.GetValue(key).(map[string]interface{})
+        if !ok </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("value at %s is not a hash", key)
+        }</span>
+
+        <span class="cov0" title="0">if hash[field] != nil </span><span class="cov0" title="0">{
+                return []byte(":1\r\n\r\n"), nil
+        }</span>
+
+        <span class="cov0" title="0">return []byte(":0\r\n\r\n"), nil</span>
+}
+
+func handleHDEL(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
+        if len(cmd) &lt; 3 </span><span class="cov0" title="0">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov0" title="0">key := cmd[1]
+        fields := cmd[2:]
+
+        if !server.KeyExists(key) </span><span class="cov0" title="0">{
+                return []byte(":0\r\n\r\n"), nil
+        }</span>
+
+        <span class="cov0" title="0">if _, err := server.KeyLock(ctx, key); err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">defer server.KeyUnlock(key)
+
+        hash, ok := server.GetValue(key).(map[string]interface{})
+        if !ok </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("value at %s is not a hash", key)
+        }</span>
+
+        <span class="cov0" title="0">count := 0
+
+        for _, field := range fields </span><span class="cov0" title="0">{
+                if hash[field] != nil </span><span class="cov0" title="0">{
+                        delete(hash, field)
+                        count += 1
+                }</span>
+        }
+
+        <span class="cov0" title="0">server.SetValue(ctx, key, hash)
+
+        return []byte(fmt.Sprintf(":%d\r\n\r\n", count)), nil</span>
+}
+
+func Commands() []utils.Command <span class="cov0" title="0">{
+        return []utils.Command{
+                {
+                        Command:     "hset",
+                        Categories:  []string{utils.HashCategory, utils.WriteCategory, utils.FastCategory},
+                        Description: `(HSET key field value [field value ...]) Set update each field of the hash with the corresponding value`,
+                        Sync:        true,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) </span><span class="cov0" title="0">{
+                                if len(cmd) &lt; 4 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return cmd[1:2], nil</span>
+                        },
+                        HandlerFunc: handleHSET,
+                },
+                {
+                        Command:     "hsetnx",
+                        Categories:  []string{utils.HashCategory, utils.WriteCategory, utils.FastCategory},
+                        Description: `(HSETNX key field value [field value ...]) Set hash field value only if the field does not exist`,
+                        Sync:        true,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) &lt; 4 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return cmd[1:2], nil</span>
+                        },
+                        HandlerFunc: handleHSET,
+                },
+                {
+                        Command:     "hget",
+                        Categories:  []string{utils.HashCategory, utils.ReadCategory, utils.FastCategory},
+                        Description: `(HGET key field [field ...]) Retrieve the of each of the listed fields from the hash`,
+                        Sync:        false,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) &lt; 3 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return cmd[1:2], nil</span>
+                        },
+                        HandlerFunc: handleHGET,
+                },
+                {
+                        Command:    "hstrlen",
+                        Categories: []string{utils.HashCategory, utils.ReadCategory, utils.FastCategory},
+                        Description: `(HSTRLEN key field [field ...]) 
+Return the string length of the values stored at the specified fields. 0 if the value does not exist`,
+                        Sync: false,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) &lt; 3 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return cmd[1:2], nil</span>
+                        },
+                        HandlerFunc: handleHSTRLEN,
+                },
+                {
+                        Command:     "hvals",
+                        Categories:  []string{utils.HashCategory, utils.ReadCategory, utils.SlowCategory},
+                        Description: `(HVALS key) Returns all the values of the hash at key.`,
+                        Sync:        false,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) != 2 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return cmd[1:], nil</span>
+                        },
+                        HandlerFunc: handleHVALS,
+                },
+                {
+                        Command:     "hrandfield",
+                        Categories:  []string{utils.HashCategory, utils.ReadCategory, utils.SlowCategory},
+                        Description: `(HRANDFIELD key [count [WITHVALUES]]) Returns one or more random fields from the hash`,
+                        Sync:        false,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) &lt; 2 || len(cmd) &gt; 4 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">if len(cmd) == 2 </span><span class="cov0" title="0">{
+                                        return cmd[1:], nil
+                                }</span>
+                                <span class="cov0" title="0">return cmd[1:2], nil</span>
+                        },
+                        HandlerFunc: handleHRANDFIELD,
+                },
+                {
+                        Command:     "hlen",
+                        Categories:  []string{utils.HashCategory, utils.ReadCategory, utils.FastCategory},
+                        Description: `(HLEN key) Returns the number of fields in the hash`,
+                        Sync:        false,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) != 2 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return cmd[1:], nil</span>
+                        },
+                        HandlerFunc: handleHLEN,
+                },
+                {
+                        Command:     "hkeys",
+                        Categories:  []string{utils.HashCategory, utils.ReadCategory, utils.SlowCategory},
+                        Description: `(HKEYS key) Returns all the fields in a hash`,
+                        Sync:        false,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) != 2 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return cmd[1:], nil</span>
+                        },
+                        HandlerFunc: handleHKEYS,
+                },
+                {
+                        Command:     "hincrbyfloat",
+                        Categories:  []string{utils.HashCategory, utils.WriteCategory, utils.FastCategory},
+                        Description: `(HINCRBYFLOAT key field increment) Increment the hash value by the float increment`,
+                        Sync:        true,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) != 4 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return cmd[1:2], nil</span>
+                        },
+                        HandlerFunc: handleINCRBY,
+                },
+                {
+                        Command:     "hincrby",
+                        Categories:  []string{utils.HashCategory, utils.WriteCategory, utils.FastCategory},
+                        Description: `(HINCRBY key field increment) Increment the hash value by the integer increment`,
+                        Sync:        true,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) != 4 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return cmd[1:2], nil</span>
+                        },
+                        HandlerFunc: handleINCRBY,
+                },
+                {
+                        Command:     "hgetall",
+                        Categories:  []string{utils.HashCategory, utils.ReadCategory, utils.SlowCategory},
+                        Description: `(HGETALL key) Get all fields and values of a hash`,
+                        Sync:        false,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) != 2 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return cmd[1:], nil</span>
+                        },
+                        HandlerFunc: handleHGETALL,
+                },
+                {
+                        Command:     "hexists",
+                        Categories:  []string{utils.HashCategory, utils.ReadCategory, utils.FastCategory},
+                        Description: `(HEXISTS key field) Returns if field is an existing field in the hash`,
+                        Sync:        false,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) != 3 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return cmd[1:2], nil</span>
+                        },
+                        HandlerFunc: handleHEXISTS,
+                },
+                {
+                        Command:     "hdel",
+                        Categories:  []string{utils.HashCategory, utils.ReadCategory, utils.FastCategory},
+                        Description: `(HDEL key field [field ...]) Deletes the specified fields from the hash`,
+                        Sync:        true,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) &lt; 3 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return cmd[1:2], nil</span>
+                        },
+                        HandlerFunc: handleHDEL,
+                },
+        }
+}
+</pre>
+		
+		<pre class="file" id="file7" style="display: none">package ping
 
 import (
         "context"
@@ -616,40 +1600,35 @@ func handlePing(ctx context.Context, cmd []string, server utils.Server, conn *ne
         }
 }
 
-func NewModule() Plugin <span class="cov0" title="0">{
-        PingModule := Plugin{
-                name: "PingCommands",
-                commands: []utils.Command{
-                        {
-                                Command:     "ping",
-                                Categories:  []string{utils.FastCategory, utils.ConnectionCategory},
-                                Description: "(PING [value]) Ping the server. If a value is provided, the value will be echoed.",
-                                Sync:        false,
-                                KeyExtractionFunc: func(cmd []string) ([]string, error) </span><span class="cov0" title="0">{
-                                        return []string{}, nil
-                                }</span>,
-                                HandlerFunc: handlePing,
-                        },
-                        {
-                                Command:     "ack",
-                                Categories:  []string{},
-                                Description: "",
-                                Sync:        false,
-                                KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
-                                        return []string{}, nil
-                                }</span>,
-                                HandlerFunc: func(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
-                                        return []byte("$-1\r\n\r\n"), nil
-                                }</span>,
-                        },
+func Commands() []utils.Command <span class="cov0" title="0">{
+        return []utils.Command{
+                {
+                        Command:     "ping",
+                        Categories:  []string{utils.FastCategory, utils.ConnectionCategory},
+                        Description: "(PING [value]) Ping the server. If a value is provided, the value will be echoed.",
+                        Sync:        false,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) </span><span class="cov0" title="0">{
+                                return []string{}, nil
+                        }</span>,
+                        HandlerFunc: handlePing,
                 },
-                description: "Handle PING command",
+                {
+                        Command:     "ack",
+                        Categories:  []string{},
+                        Description: "",
+                        Sync:        false,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                return []string{}, nil
+                        }</span>,
+                        HandlerFunc: func(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
+                                return []byte("$-1\r\n\r\n"), nil
+                        }</span>,
+                },
         }
-        <span class="cov0" title="0">return PingModule</span>
 }
 </pre>
 		
-		<pre class="file" id="file6" style="display: none">package str
+		<pre class="file" id="file8" style="display: none">package str
 
 import (
         "context"
@@ -657,7 +1636,6 @@ import (
         "fmt"
         "github.com/echovault/echovault/src/utils"
         "net"
-        "strings"
 )
 
 type Plugin struct {
@@ -678,87 +1656,87 @@ func (p Plugin) Description() string <span class="cov0" title="0">{
         return p.description
 }</span>
 
-func handleSetRange(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
-        if len(cmd[1:]) != 3 </span><span class="cov0" title="0">{
+func handleSetRange(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
+        if len(cmd[1:]) != 3 </span><span class="cov8" title="1">{
                 return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
         }</span>
 
-        <span class="cov0" title="0">key := cmd[1]
+        <span class="cov8" title="1">key := cmd[1]
 
-        offset, ok := utils.AdaptType(cmd[2]).(int64)
-        if !ok </span><span class="cov0" title="0">{
-                return nil, errors.New("offset must be integer")
+        offset, ok := utils.AdaptType(cmd[2]).(int)
+        if !ok </span><span class="cov8" title="1">{
+                return nil, errors.New("offset must be an integer")
         }</span>
 
-        <span class="cov0" title="0">newStr := cmd[3]
+        <span class="cov8" title="1">newStr := cmd[3]
 
-        if !server.KeyExists(key) </span><span class="cov0" title="0">{
+        if !server.KeyExists(key) </span><span class="cov8" title="1">{
                 if _, err := server.CreateKeyAndLock(ctx, key); err != nil </span><span class="cov0" title="0">{
                         return nil, err
                 }</span>
-                <span class="cov0" title="0">server.SetValue(ctx, key, newStr)
+                <span class="cov8" title="1">server.SetValue(ctx, key, newStr)
                 server.KeyUnlock(key)
                 return []byte(fmt.Sprintf(":%d\r\n\r\n", len(newStr))), nil</span>
         }
 
-        <span class="cov0" title="0">str, ok := server.GetValue(key).(string)
-        if !ok </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">if _, err := server.KeyLock(ctx, key); err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">defer server.KeyUnlock(key)
+
+        str, ok := server.GetValue(key).(string)
+        if !ok </span><span class="cov8" title="1">{
                 return nil, fmt.Errorf("value at key %s is not a string", key)
         }</span>
 
-        <span class="cov0" title="0">if _, err := server.KeyLock(ctx, key); err != nil </span><span class="cov0" title="0">{
-                return nil, err
-        }</span>
-        <span class="cov0" title="0">defer server.KeyUnlock(key)
-
-        if offset &gt;= int64(len(str)) </span><span class="cov0" title="0">{
+        // If the offset  &gt;= length of the string, append the new string to the old one.
+        <span class="cov8" title="1">if offset &gt;= len(str) </span><span class="cov8" title="1">{
                 newStr = str + newStr
                 server.SetValue(ctx, key, newStr)
                 return []byte(fmt.Sprintf(":%d\r\n\r\n", len(newStr))), nil
         }</span>
 
-        <span class="cov0" title="0">if offset &lt; 0 </span><span class="cov0" title="0">{
+        // If the offset is &lt; 0, prepend the new string to the old one.
+        <span class="cov8" title="1">if offset &lt; 0 </span><span class="cov8" title="1">{
                 newStr = newStr + str
                 server.SetValue(ctx, key, newStr)
                 return []byte(fmt.Sprintf(":%d\r\n\r\n", len(newStr))), nil
         }</span>
 
-        <span class="cov0" title="0">if offset == 0 </span><span class="cov0" title="0">{
-                newStr = newStr + strings.Join(strings.Split(str, "")[1:], "")
-                server.SetValue(ctx, key, newStr)
-                return []byte(fmt.Sprintf(":%d\r\n\r\n", len(newStr))), nil
-        }</span>
+        <span class="cov8" title="1">strRunes := []rune(str)
 
-        <span class="cov0" title="0">if offset == int64(len(str))-1 </span><span class="cov0" title="0">{
-                newStr = strings.Join(strings.Split(str, "")[0:len(str)-1], "") + newStr
-                server.SetValue(ctx, key, newStr)
-                return []byte(fmt.Sprintf(":%d\r\n\r\n", len(newStr))), nil
-        }</span>
+        for i := 0; i &lt; len(newStr); i++ </span><span class="cov8" title="1">{
+                // If we're still withing the length of the original string, replace the rune in strRunes
+                if offset &lt; len(str) </span><span class="cov8" title="1">{
+                        strRunes[offset] = rune(newStr[i])
+                        offset += 1
+                        continue</span>
+                }
+                // We are past the length of the original string, append the remainder of newStr to strRunes
+                <span class="cov8" title="1">strRunes = append(strRunes, []rune(newStr)[i:]...)
+                break</span>
+        }
 
-        <span class="cov0" title="0">strArr := strings.Split(str, "")
-        newStrArr := append(strArr[0:offset], append(strings.Split(newStr, ""), strArr[offset+1:]...)...)
+        <span class="cov8" title="1">server.SetValue(ctx, key, string(strRunes))
 
-        newStr = strings.Join(newStrArr, "")
-        server.SetValue(ctx, key, newStr)
-
-        return []byte(fmt.Sprintf(":%d\r\n\r\n", len(newStr))), nil</span>
+        return []byte(fmt.Sprintf(":%d\r\n\r\n", len(strRunes))), nil</span>
 }
 
-func handleStrLen(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
-        if len(cmd[1:]) != 1 </span><span class="cov0" title="0">{
+func handleStrLen(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
+        if len(cmd[1:]) != 1 </span><span class="cov8" title="1">{
                 return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
         }</span>
 
-        <span class="cov0" title="0">key := cmd[1]
+        <span class="cov8" title="1">key := cmd[1]
 
-        if !server.KeyExists(key) </span><span class="cov0" title="0">{
+        if !server.KeyExists(key) </span><span class="cov8" title="1">{
                 return []byte(":0\r\n\r\n"), nil
         }</span>
 
-        <span class="cov0" title="0">if _, err := server.KeyRLock(ctx, key); err != nil </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">if _, err := server.KeyRLock(ctx, key); err != nil </span><span class="cov0" title="0">{
                 return nil, err
         }</span>
-        <span class="cov0" title="0">defer server.KeyRUnlock(key)
+        <span class="cov8" title="1">defer server.KeyRUnlock(key)
 
         value, ok := server.GetValue(key).(string)
 
@@ -766,136 +1744,1602 @@ func handleStrLen(ctx context.Context, cmd []string, server utils.Server, conn *
                 return nil, fmt.Errorf("value at key %s is not a string", key)
         }</span>
 
-        <span class="cov0" title="0">return []byte(fmt.Sprintf(":%d\r\n\r\n", len(value))), nil</span>
+        <span class="cov8" title="1">return []byte(fmt.Sprintf(":%d\r\n\r\n", len(value))), nil</span>
 }
 
-func handleSubStr(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
-        if len(cmd[1:]) != 3 </span><span class="cov0" title="0">{
+func handleSubStr(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
+        if len(cmd[1:]) != 3 </span><span class="cov8" title="1">{
                 return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
         }</span>
 
-        <span class="cov0" title="0">key := cmd[1]
+        <span class="cov8" title="1">key := cmd[1]
 
-        start, startOk := utils.AdaptType(cmd[2]).(int64)
-        end, endOk := utils.AdaptType(cmd[3]).(int64)
+        start, startOk := utils.AdaptType(cmd[2]).(int)
+        end, endOk := utils.AdaptType(cmd[3]).(int)
         reversed := false
 
-        if !startOk || !endOk </span><span class="cov0" title="0">{
+        if !startOk || !endOk </span><span class="cov8" title="1">{
                 return nil, errors.New("start and end indices must be integers")
         }</span>
 
-        <span class="cov0" title="0">if !server.KeyExists(key) </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">if !server.KeyExists(key) </span><span class="cov8" title="1">{
                 return nil, fmt.Errorf("key %s does not exist", key)
         }</span>
 
-        <span class="cov0" title="0">if _, err := server.KeyRLock(ctx, key); err != nil </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">if _, err := server.KeyRLock(ctx, key); err != nil </span><span class="cov0" title="0">{
                 return nil, err
         }</span>
-        <span class="cov0" title="0">defer server.KeyRUnlock(key)
+        <span class="cov8" title="1">defer server.KeyRUnlock(key)
 
         value, ok := server.GetValue(key).(string)
-
         if !ok </span><span class="cov0" title="0">{
                 return nil, fmt.Errorf("value at key %s is not a string", key)
         }</span>
 
-        <span class="cov0" title="0">if end &gt;= 0 </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">if start &lt; 0 </span><span class="cov8" title="1">{
+                start = len(value) - utils.AbsInt(start)
+        }</span>
+        <span class="cov8" title="1">if end &lt; 0 </span><span class="cov0" title="0">{
+                end = len(value) - utils.AbsInt(end)
+        }</span>
+
+        <span class="cov8" title="1">if end &gt;= 0 &amp;&amp; end &gt;= start </span><span class="cov8" title="1">{
                 end += 1
         }</span>
 
-        <span class="cov0" title="0">if start &lt; 0 </span><span class="cov0" title="0">{
-                start = int64(len(value)) + start
-        }</span>
-        <span class="cov0" title="0">if end &lt; 0 </span><span class="cov0" title="0">{
-                end = int64(len(value)) + end
+        <span class="cov8" title="1">if end &gt; len(value) </span><span class="cov8" title="1">{
+                end = len(value)
         }</span>
 
-        <span class="cov0" title="0">if end &gt; int64(len(value)) </span><span class="cov0" title="0">{
-                end = int64(len(value))
-        }</span>
-
-        <span class="cov0" title="0">if start &gt; end </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">if start &gt; end </span><span class="cov8" title="1">{
                 reversed = true
                 start, end = end, start
         }</span>
 
-        <span class="cov0" title="0">str := value[start:end]
+        <span class="cov8" title="1">str := value[start:end]
 
-        if reversed </span><span class="cov0" title="0">{
+        if reversed </span><span class="cov8" title="1">{
                 res := ""
-                for i := len(str) - 1; i &gt;= 0; i-- </span><span class="cov0" title="0">{
+                for i := len(str) - 1; i &gt;= 0; i-- </span><span class="cov8" title="1">{
                         res = res + string(str[i])
                 }</span>
-                <span class="cov0" title="0">str = res</span>
+                <span class="cov8" title="1">str = res</span>
         }
 
-        <span class="cov0" title="0">return []byte(fmt.Sprintf("$%d\r\n%s\r\n\r\n", len(str), str)), nil</span>
+        <span class="cov8" title="1">return []byte(fmt.Sprintf("$%d\r\n%s\r\n\r\n", len(str), str)), nil</span>
 }
 
-func NewModule() Plugin <span class="cov0" title="0">{
-        StringModule := Plugin{
-                name: "StringCommands",
-                commands: []utils.Command{
-                        {
-                                Command:     "setrange",
-                                Categories:  []string{utils.StringCategory, utils.WriteCategory, utils.SlowCategory},
-                                Description: "(SETRANGE key offset value) Overwrites part of a string value with another by offset. Creates the key if it doesn't exist.",
-                                Sync:        true,
-                                KeyExtractionFunc: func(cmd []string) ([]string, error) </span><span class="cov0" title="0">{
-                                        if len(cmd) != 4 </span><span class="cov0" title="0">{
-                                                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
-                                        }</span>
-                                        <span class="cov0" title="0">return []string{cmd[1]}, nil</span>
-                                },
-                                HandlerFunc: handleSetRange,
+func Commands() []utils.Command <span class="cov0" title="0">{
+        return []utils.Command{
+                {
+                        Command:     "setrange",
+                        Categories:  []string{utils.StringCategory, utils.WriteCategory, utils.SlowCategory},
+                        Description: "(SETRANGE key offset value) Overwrites part of a string value with another by offset. Creates the key if it doesn't exist.",
+                        Sync:        true,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) </span><span class="cov0" title="0">{
+                                if len(cmd) != 4 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return []string{cmd[1]}, nil</span>
                         },
-                        {
-                                Command:     "strlen",
-                                Categories:  []string{utils.StringCategory, utils.ReadCategory, utils.FastCategory},
-                                Description: "(STRLEN key) Returns length of the key's value if it's a string.",
-                                Sync:        false,
-                                KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
-                                        if len(cmd) != 2 </span><span class="cov0" title="0">{
-                                                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
-                                        }</span>
-                                        <span class="cov0" title="0">return []string{cmd[1]}, nil</span>
-                                },
-                                HandlerFunc: handleStrLen,
-                        },
-                        {
-                                Command:     "substr",
-                                Categories:  []string{utils.StringCategory, utils.ReadCategory, utils.SlowCategory},
-                                Description: "(SUBSTR key start end) Returns a substring from the string value.",
-                                Sync:        false,
-                                KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
-                                        if len(cmd) != 4 </span><span class="cov0" title="0">{
-                                                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
-                                        }</span>
-                                        <span class="cov0" title="0">return []string{cmd[1]}, nil</span>
-                                },
-                                HandlerFunc: handleSubStr,
-                        },
-                        {
-                                Command:     "getrange",
-                                Categories:  []string{utils.StringCategory, utils.ReadCategory, utils.SlowCategory},
-                                Description: "(GETRANGE key start end) Returns a substring from the string value.",
-                                Sync:        false,
-                                KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
-                                        if len(cmd) != 4 </span><span class="cov0" title="0">{
-                                                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
-                                        }</span>
-                                        <span class="cov0" title="0">return []string{cmd[1]}, nil</span>
-                                },
-                                HandlerFunc: handleSubStr,
-                        },
+                        HandlerFunc: handleSetRange,
                 },
-                description: "Handle basic STRING commands",
+                {
+                        Command:     "strlen",
+                        Categories:  []string{utils.StringCategory, utils.ReadCategory, utils.FastCategory},
+                        Description: "(STRLEN key) Returns length of the key's value if it's a string.",
+                        Sync:        false,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) != 2 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return []string{cmd[1]}, nil</span>
+                        },
+                        HandlerFunc: handleStrLen,
+                },
+                {
+                        Command:     "substr",
+                        Categories:  []string{utils.StringCategory, utils.ReadCategory, utils.SlowCategory},
+                        Description: "(SUBSTR key start end) Returns a substring from the string value.",
+                        Sync:        false,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) != 4 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return []string{cmd[1]}, nil</span>
+                        },
+                        HandlerFunc: handleSubStr,
+                },
+                {
+                        Command:     "getrange",
+                        Categories:  []string{utils.StringCategory, utils.ReadCategory, utils.SlowCategory},
+                        Description: "(GETRANGE key start end) Returns a substring from the string value.",
+                        Sync:        false,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) != 4 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return []string{cmd[1]}, nil</span>
+                        },
+                        HandlerFunc: handleSubStr,
+                },
         }
-        <span class="cov0" title="0">return StringModule</span>
 }
 </pre>
 		
-		<pre class="file" id="file7" style="display: none">package utils
+		<pre class="file" id="file9" style="display: none">package raft
+
+import (
+        "encoding/json"
+        "github.com/echovault/echovault/src/utils"
+        "github.com/hashicorp/raft"
+        "strconv"
+        "strings"
+)
+
+type SnapshotOpts struct {
+        config            utils.Config
+        data              map[string]interface{}
+        startSnapshot     func()
+        finishSnapshot    func()
+        setLatestSnapshot func(msec int64)
+}
+
+type Snapshot struct {
+        options SnapshotOpts
+}
+
+func NewFSMSnapshot(opts SnapshotOpts) *Snapshot <span class="cov0" title="0">{
+        return &amp;Snapshot{
+                options: opts,
+        }
+}</span>
+
+// Persist implements FSMSnapshot interface
+func (s *Snapshot) Persist(sink raft.SnapshotSink) error <span class="cov0" title="0">{
+        s.options.startSnapshot()
+
+        msec, err := strconv.Atoi(strings.Split(sink.ID(), "-")[2])
+        if err != nil </span><span class="cov0" title="0">{
+                sink.Cancel()
+                return err
+        }</span>
+
+        <span class="cov0" title="0">snapshotObject := utils.SnapshotObject{
+                State:                      s.options.data,
+                LatestSnapshotMilliseconds: int64(msec),
+        }
+
+        o, err := json.Marshal(snapshotObject)
+
+        if err != nil </span><span class="cov0" title="0">{
+                sink.Cancel()
+                return err
+        }</span>
+
+        <span class="cov0" title="0">if _, err = sink.Write(o); err != nil </span><span class="cov0" title="0">{
+                sink.Cancel()
+                return err
+        }</span>
+
+        <span class="cov0" title="0">s.options.setLatestSnapshot(int64(msec))
+
+        return nil</span>
+}
+
+// Release implements FSMSnapshot interface
+func (s *Snapshot) Release() <span class="cov0" title="0">{
+        s.options.finishSnapshot()
+}</span>
+</pre>
+		
+		<pre class="file" id="file10" style="display: none">package raft
+
+import (
+        "context"
+        "encoding/json"
+        "github.com/echovault/echovault/src/utils"
+        "github.com/hashicorp/raft"
+        "io"
+        "log"
+)
+
+type FSMOpts struct {
+        Config     utils.Config
+        Server     utils.Server
+        GetCommand func(command string) (utils.Command, error)
+}
+
+type FSM struct {
+        options FSMOpts
+}
+
+func NewFSM(opts FSMOpts) raft.FSM <span class="cov0" title="0">{
+        return raft.FSM(&amp;FSM{
+                options: opts,
+        })
+}</span>
+
+// Apply Implements raft.FSM interface
+func (fsm *FSM) Apply(log *raft.Log) interface{} <span class="cov0" title="0">{
+        switch log.Type </span>{
+        case raft.LogCommand:<span class="cov0" title="0">
+                var request utils.ApplyRequest
+
+                if err := json.Unmarshal(log.Data, &amp;request); err != nil </span><span class="cov0" title="0">{
+                        return utils.ApplyResponse{
+                                Error:    err,
+                                Response: nil,
+                        }
+                }</span>
+
+                <span class="cov0" title="0">ctx := context.WithValue(context.Background(), utils.ContextServerID("ServerID"), request.ServerID)
+                ctx = context.WithValue(ctx, utils.ContextConnID("ConnectionID"), request.ConnectionID)
+
+                // Handle command
+                command, err := fsm.options.GetCommand(request.CMD[0])
+                if err != nil </span><span class="cov0" title="0">{
+                        return utils.ApplyResponse{
+                                Error:    err,
+                                Response: nil,
+                        }
+                }</span>
+
+                <span class="cov0" title="0">handler := command.HandlerFunc
+
+                subCommand, ok := utils.GetSubCommand(command, request.CMD).(utils.SubCommand)
+                if ok </span><span class="cov0" title="0">{
+                        handler = subCommand.HandlerFunc
+                }</span>
+
+                <span class="cov0" title="0">if res, err := handler(ctx, request.CMD, fsm.options.Server, nil); err != nil </span><span class="cov0" title="0">{
+                        return utils.ApplyResponse{
+                                Error:    err,
+                                Response: nil,
+                        }
+                }</span> else<span class="cov0" title="0"> {
+                        return utils.ApplyResponse{
+                                Error:    nil,
+                                Response: res,
+                        }
+                }</span>
+        }
+
+        <span class="cov0" title="0">return nil</span>
+}
+
+// Snapshot implements raft.FSM interface
+func (fsm *FSM) Snapshot() (raft.FSMSnapshot, error) <span class="cov0" title="0">{
+        return NewFSMSnapshot(SnapshotOpts{
+                config:            fsm.options.Config,
+                data:              fsm.options.Server.GetState(),
+                startSnapshot:     fsm.options.Server.StartSnapshot,
+                finishSnapshot:    fsm.options.Server.FinishSnapshot,
+                setLatestSnapshot: fsm.options.Server.SetLatestSnapshot,
+        }), nil
+}</span>
+
+// Restore implements raft.FSM interface
+func (fsm *FSM) Restore(snapshot io.ReadCloser) error <span class="cov0" title="0">{
+        b, err := io.ReadAll(snapshot)
+
+        if err != nil </span><span class="cov0" title="0">{
+                log.Fatal(err)
+                return err
+        }</span>
+
+        <span class="cov0" title="0">data := utils.SnapshotObject{
+                State:                      make(map[string]interface{}),
+                LatestSnapshotMilliseconds: 0,
+        }
+
+        if err := json.Unmarshal(b, &amp;data); err != nil </span><span class="cov0" title="0">{
+                log.Fatal(err)
+                return err
+        }</span>
+
+        // Set state
+        <span class="cov0" title="0">for k, v := range data.State </span><span class="cov0" title="0">{
+                _, err := fsm.options.Server.CreateKeyAndLock(context.Background(), k)
+                if err != nil </span><span class="cov0" title="0">{
+                        log.Fatal(err)
+                }</span>
+                <span class="cov0" title="0">fsm.options.Server.SetValue(context.Background(), k, v)
+                fsm.options.Server.KeyUnlock(k)</span>
+        }
+        // Set latest snapshot milliseconds
+        <span class="cov0" title="0">fsm.options.Server.SetLatestSnapshot(data.LatestSnapshotMilliseconds)
+
+        return nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file11" style="display: none">package raft
+
+import (
+        "context"
+        "errors"
+        "fmt"
+        "github.com/echovault/echovault/src/memberlist"
+        "log"
+        "net"
+        "os"
+        "path/filepath"
+        "time"
+
+        "github.com/echovault/echovault/src/utils"
+        "github.com/hashicorp/raft"
+        raftboltdb "github.com/hashicorp/raft-boltdb"
+)
+
+type Opts struct {
+        Config     utils.Config
+        Server     utils.Server
+        GetCommand func(command string) (utils.Command, error)
+}
+
+type Raft struct {
+        options Opts
+        raft    *raft.Raft
+}
+
+func NewRaft(opts Opts) *Raft <span class="cov0" title="0">{
+        return &amp;Raft{
+                options: opts,
+        }
+}</span>
+
+func (r *Raft) RaftInit(ctx context.Context) <span class="cov0" title="0">{
+        conf := r.options.Config
+
+        raftConfig := raft.DefaultConfig()
+        raftConfig.LocalID = raft.ServerID(conf.ServerID)
+        raftConfig.SnapshotThreshold = conf.SnapShotThreshold
+        raftConfig.SnapshotInterval = conf.SnapshotInterval
+
+        var logStore raft.LogStore
+        var stableStore raft.StableStore
+        var snapshotStore raft.SnapshotStore
+
+        if conf.InMemory </span><span class="cov0" title="0">{
+                logStore = raft.NewInmemStore()
+                stableStore = raft.NewInmemStore()
+                snapshotStore = raft.NewInmemSnapshotStore()
+        }</span> else<span class="cov0" title="0"> {
+                boltdb, err := raftboltdb.NewBoltStore(filepath.Join(conf.DataDir, "logs.db"))
+                if err != nil </span><span class="cov0" title="0">{
+                        log.Fatal(err)
+                }</span>
+
+                <span class="cov0" title="0">logStore, err = raft.NewLogCache(512, boltdb)
+                if err != nil </span><span class="cov0" title="0">{
+                        log.Fatal(err)
+                }</span>
+
+                <span class="cov0" title="0">stableStore = raft.StableStore(boltdb)
+
+                snapshotStore, err = raft.NewFileSnapshotStore(conf.DataDir, 2, os.Stdout)
+                if err != nil </span><span class="cov0" title="0">{
+                        log.Fatal(err)
+                }</span>
+        }
+
+        <span class="cov0" title="0">addr := fmt.Sprintf("%s:%d", conf.BindAddr, conf.RaftBindPort)
+
+        advertiseAddr, err := net.ResolveTCPAddr("tcp", addr)
+        if err != nil </span><span class="cov0" title="0">{
+                log.Fatal(err)
+        }</span>
+
+        <span class="cov0" title="0">raftTransport, err := raft.NewTCPTransport(
+                addr,
+                advertiseAddr,
+                10,
+                500*time.Millisecond,
+                os.Stdout,
+        )
+
+        if err != nil </span><span class="cov0" title="0">{
+                log.Fatal(err)
+        }</span>
+
+        // Start raft server
+        <span class="cov0" title="0">raftServer, err := raft.NewRaft(
+                raftConfig,
+                NewFSM(FSMOpts{
+                        Config:     r.options.Config,
+                        Server:     r.options.Server,
+                        GetCommand: r.options.GetCommand,
+                }),
+                logStore,
+                stableStore,
+                snapshotStore,
+                raftTransport,
+        )
+
+        if err != nil </span><span class="cov0" title="0">{
+                log.Fatalf("Could not start node with error; %s", err)
+        }</span>
+
+        <span class="cov0" title="0">if conf.BootstrapCluster </span><span class="cov0" title="0">{
+                // Error can be safely ignored if we're already leader
+                _ = raftServer.BootstrapCluster(raft.Configuration{
+                        Servers: []raft.Server{
+                                {
+                                        Suffrage: raft.Voter,
+                                        ID:       raft.ServerID(conf.ServerID),
+                                        Address:  raft.ServerAddress(addr),
+                                },
+                        },
+                }).Error()
+        }</span>
+
+        <span class="cov0" title="0">r.raft = raftServer</span>
+}
+
+func (r *Raft) Apply(cmd []byte, timeout time.Duration) raft.ApplyFuture <span class="cov0" title="0">{
+        return r.raft.Apply(cmd, timeout)
+}</span>
+
+func (r *Raft) IsRaftLeader() bool <span class="cov0" title="0">{
+        return r.raft.State() == raft.Leader
+}</span>
+
+func (r *Raft) isRaftFollower() bool <span class="cov0" title="0">{
+        return r.raft.State() == raft.Follower
+}</span>
+
+func (r *Raft) HasJoinedCluster() bool <span class="cov0" title="0">{
+        isFollower := r.isRaftFollower()
+
+        leaderAddr, leaderID := r.raft.LeaderWithID()
+        hasLeader := leaderAddr != "" &amp;&amp; leaderID != ""
+
+        return isFollower &amp;&amp; hasLeader
+}</span>
+
+func (r *Raft) AddVoter(
+        id raft.ServerID,
+        address raft.ServerAddress,
+        prevIndex uint64,
+        timeout time.Duration,
+) error <span class="cov0" title="0">{
+        if r.IsRaftLeader() </span><span class="cov0" title="0">{
+                raftConfig := r.raft.GetConfiguration()
+                if err := raftConfig.Error(); err != nil </span><span class="cov0" title="0">{
+                        return errors.New("could not retrieve raft config")
+                }</span>
+
+                <span class="cov0" title="0">for _, s := range raftConfig.Configuration().Servers </span><span class="cov0" title="0">{
+                        // Check if a server already exists with the current attributes
+                        if s.ID == id &amp;&amp; s.Address == address </span><span class="cov0" title="0">{
+                                return fmt.Errorf("server with id %s and address %s already exists", id, address)
+                        }</span>
+                }
+
+                <span class="cov0" title="0">err := r.raft.AddVoter(id, address, prevIndex, timeout).Error()
+                if err != nil </span><span class="cov0" title="0">{
+                        return err
+                }</span>
+        }
+
+        <span class="cov0" title="0">return nil</span>
+}
+
+func (r *Raft) RemoveServer(meta memberlist.NodeMeta) error <span class="cov0" title="0">{
+        if !r.IsRaftLeader() </span><span class="cov0" title="0">{
+                return errors.New("not leader, could not remove server")
+        }</span>
+
+        <span class="cov0" title="0">if err := r.raft.RemoveServer(meta.ServerID, 0, 0).Error(); err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+
+        <span class="cov0" title="0">return nil</span>
+}
+
+func (r *Raft) TakeSnapshot() error <span class="cov0" title="0">{
+        return r.raft.Snapshot().Error()
+}</span>
+
+func (r *Raft) RaftShutdown(ctx context.Context) <span class="cov0" title="0">{
+        // Leadership transfer if current node is the leader
+        if r.IsRaftLeader() </span><span class="cov0" title="0">{
+                err := r.raft.LeadershipTransfer().Error()
+
+                if err != nil </span><span class="cov0" title="0">{
+                        log.Fatal(err)
+                }</span>
+
+                <span class="cov0" title="0">fmt.Println("Leadership transfer successful.")</span>
+        }
+}
+</pre>
+		
+		<pre class="file" id="file12" style="display: none">package aof
+
+import (
+        "bufio"
+        "bytes"
+        "context"
+        "encoding/json"
+        "errors"
+        "github.com/echovault/echovault/src/utils"
+        "io"
+        "log"
+        "net"
+        "os"
+        "path"
+        "sync"
+)
+
+// This package handles AOF logging in standalone mode only.
+// Logging in clusters is handled in the raft layer.
+
+type Opts struct {
+        Config           utils.Config
+        GetState         func() map[string]interface{}
+        StartRewriteAOF  func()
+        FinishRewriteAOF func()
+        CreateKeyAndLock func(ctx context.Context, key string) (bool, error)
+        KeyUnlock        func(key string)
+        SetValue         func(ctx context.Context, key string, value interface{})
+        HandleCommand    func(ctx context.Context, command []byte, conn *net.Conn, replay bool) ([]byte, error)
+}
+
+type Engine struct {
+        options  Opts
+        mut      sync.Mutex
+        logChan  chan []byte
+        logCount uint64
+}
+
+func NewAOFEngine(opts Opts) *Engine <span class="cov8" title="1">{
+        return &amp;Engine{
+                options:  opts,
+                mut:      sync.Mutex{},
+                logChan:  make(chan []byte, 4096),
+                logCount: 0,
+        }
+}</span>
+
+func (engine *Engine) Start(ctx context.Context) <span class="cov0" title="0">{
+        go func() </span><span class="cov0" title="0">{
+                for </span><span class="cov0" title="0">{
+                        c := &lt;-engine.logChan
+                        if err := engine.LogCommand(c); err != nil </span><span class="cov0" title="0">{
+                                log.Println(err)
+                                continue</span>
+                        }
+                }
+        }()
+}
+
+func (engine *Engine) QueueCommand(command []byte) <span class="cov0" title="0">{
+        engine.logChan &lt;- command
+}</span>
+
+func (engine *Engine) LogCommand(command []byte) error <span class="cov0" title="0">{
+        engine.mut.Lock()
+        defer engine.mut.Unlock()
+
+        err := os.MkdirAll(path.Join(engine.options.Config.DataDir, "aof"), os.ModePerm)
+        if err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+
+        // Open aof file (create it if it does not exist).
+        <span class="cov0" title="0">f, err := os.OpenFile(
+                path.Join(engine.options.Config.DataDir, "aof", "log.aof"),
+                os.O_WRONLY|os.O_CREATE|os.O_APPEND,
+                os.ModePerm)
+        if err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+
+        <span class="cov0" title="0">defer func() </span><span class="cov0" title="0">{
+                if err := f.Close(); err != nil </span><span class="cov0" title="0">{
+                        log.Println(err)
+                }</span>
+        }()
+
+        // Append command to aof file.
+        <span class="cov0" title="0">if _, err := f.Write(command); err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+
+        <span class="cov0" title="0">if err = f.Sync(); err != nil </span><span class="cov0" title="0">{
+                log.Println(err)
+        }</span>
+
+        <span class="cov0" title="0">return nil</span>
+}
+
+func (engine *Engine) RewriteLog() error <span class="cov0" title="0">{
+        engine.mut.Lock()
+        defer engine.mut.Unlock()
+
+        engine.options.StartRewriteAOF()
+        defer engine.options.FinishRewriteAOF()
+
+        // Get current state.
+        state := engine.options.GetState()
+        o, err := json.Marshal(state)
+        if err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+
+        // Replace snapshot contents file with current state.
+        <span class="cov0" title="0">sf, err := os.Create(path.Join(engine.options.Config.DataDir, "aof", "snapshot.bin"))
+        if err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+        <span class="cov0" title="0">defer func() </span><span class="cov0" title="0">{
+                if err = sf.Close(); err != nil </span><span class="cov0" title="0">{
+                        log.Println(err)
+                }</span>
+        }()
+        <span class="cov0" title="0">if _, err = sf.Write(o); err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+        <span class="cov0" title="0">if err = sf.Sync(); err != nil </span><span class="cov0" title="0">{
+                log.Println(err)
+        }</span>
+
+        // Replace aof file with empty file.
+        <span class="cov0" title="0">aof, err := os.Create(path.Join(engine.options.Config.DataDir, "aof", "log.aof"))
+        if err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+        <span class="cov0" title="0">defer func() </span><span class="cov0" title="0">{
+                if err = aof.Close(); err != nil </span><span class="cov0" title="0">{
+                        log.Println(err)
+                }</span>
+        }()
+
+        <span class="cov0" title="0">return nil</span>
+}
+
+func (engine *Engine) RestoreSnapshot(ctx context.Context) error <span class="cov0" title="0">{
+        sf, err := os.Open(path.Join(engine.options.Config.DataDir, "aof", "snapshot.bin"))
+        if err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+
+        <span class="cov0" title="0">b, err := io.ReadAll(sf)
+        if err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+
+        <span class="cov0" title="0">state := make(map[string]interface{})
+
+        if err = json.Unmarshal(b, &amp;state); err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+
+        <span class="cov0" title="0">for key, value := range state </span><span class="cov0" title="0">{
+                if _, err = engine.options.CreateKeyAndLock(ctx, key); err != nil </span><span class="cov0" title="0">{
+                        log.Println(err)
+                }</span>
+                <span class="cov0" title="0">engine.options.SetValue(ctx, key, value)
+                engine.options.KeyUnlock(key)</span>
+        }
+
+        <span class="cov0" title="0">return nil</span>
+}
+
+func (engine *Engine) RestoreAOF(ctx context.Context) error <span class="cov0" title="0">{
+        aof, err := os.Open(path.Join(engine.options.Config.DataDir, "aof", "log.aof"))
+        if err != nil </span><span class="cov0" title="0">{
+                log.Println(err)
+        }</span>
+
+        <span class="cov0" title="0">buf := bufio.NewReader(aof)
+
+        var commands [][]byte
+        var line []byte
+
+        for </span><span class="cov0" title="0">{
+                b, _, err := buf.ReadLine()
+                if err != nil &amp;&amp; errors.Is(err, io.EOF) </span><span class="cov0" title="0">{
+                        break</span>
+                } else<span class="cov0" title="0"> if err != nil </span><span class="cov0" title="0">{
+                        return err
+                }</span>
+                <span class="cov0" title="0">if len(b) &lt;= 0 </span><span class="cov0" title="0">{
+                        line = append(line, []byte("\r\n\r\n")...)
+                        commands = append(commands, line)
+                        line = []byte{}
+                        continue</span>
+                }
+                <span class="cov0" title="0">if len(line) &gt; 0 </span><span class="cov0" title="0">{
+                        line = append(line, append([]byte("\r\n"), bytes.TrimLeft(b, "\x00")...)...)
+                        continue</span>
+                }
+                <span class="cov0" title="0">line = append(line, bytes.TrimLeft(b, "\x00")...)</span>
+        }
+
+        <span class="cov0" title="0">for _, c := range commands </span><span class="cov0" title="0">{
+                if _, err = engine.options.HandleCommand(ctx, c, nil, true); err != nil </span><span class="cov0" title="0">{
+                        return err
+                }</span>
+        }
+
+        <span class="cov0" title="0">return nil</span>
+}
+
+func (engine *Engine) Restore(ctx context.Context) error <span class="cov0" title="0">{
+        if err := engine.RestoreSnapshot(ctx); err != nil </span><span class="cov0" title="0">{
+                log.Println(err)
+        }</span>
+        <span class="cov0" title="0">if err := engine.RestoreAOF(ctx); err != nil </span><span class="cov0" title="0">{
+                log.Println(err)
+        }</span>
+        <span class="cov0" title="0">return nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file13" style="display: none">package server
+
+import (
+        "context"
+        "encoding/json"
+        "errors"
+        "fmt"
+        "github.com/echovault/echovault/src/utils"
+        "time"
+)
+
+func (server *Server) IsInCluster() bool <span class="cov8" title="1">{
+        return server.Config.BootstrapCluster || server.Config.JoinAddr != ""
+}</span>
+
+func (server *Server) raftApply(ctx context.Context, cmd []string) ([]byte, error) <span class="cov0" title="0">{
+        serverId, _ := ctx.Value(utils.ContextServerID("ServerID")).(string)
+        connectionId, _ := ctx.Value(utils.ContextConnID("ConnectionID")).(string)
+
+        applyRequest := utils.ApplyRequest{
+                ServerID:     serverId,
+                ConnectionID: connectionId,
+                CMD:          cmd,
+        }
+
+        b, err := json.Marshal(applyRequest)
+
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, errors.New("could not parse request")
+        }</span>
+
+        <span class="cov0" title="0">applyFuture := server.raft.Apply(b, 500*time.Millisecond)
+
+        if err := applyFuture.Error(); err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        <span class="cov0" title="0">r, ok := applyFuture.Response().(utils.ApplyResponse)
+
+        if !ok </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("unprocessable entity %v", r)
+        }</span>
+
+        <span class="cov0" title="0">if r.Error != nil </span><span class="cov0" title="0">{
+                return nil, r.Error
+        }</span>
+
+        <span class="cov0" title="0">return r.Response, nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file14" style="display: none">package server
+
+import (
+        "context"
+        "sync"
+        "time"
+)
+
+func (server *Server) KeyLock(ctx context.Context, key string) (bool, error) <span class="cov8" title="1">{
+        ticker := time.NewTicker(5 * time.Millisecond)
+        for </span><span class="cov8" title="1">{
+                select </span>{
+                default:<span class="cov8" title="1">
+                        ok := server.keyLocks[key].TryLock()
+                        if ok </span><span class="cov8" title="1">{
+                                return true, nil
+                        }</span>
+                case &lt;-ctx.Done():<span class="cov0" title="0">
+                        return false, context.Cause(ctx)</span>
+                }
+                <span class="cov0" title="0">&lt;-ticker.C</span>
+        }
+}
+
+func (server *Server) KeyUnlock(key string) <span class="cov8" title="1">{
+        server.keyLocks[key].Unlock()
+}</span>
+
+func (server *Server) KeyRLock(ctx context.Context, key string) (bool, error) <span class="cov8" title="1">{
+        ticker := time.NewTicker(5 * time.Millisecond)
+        for </span><span class="cov8" title="1">{
+                select </span>{
+                default:<span class="cov8" title="1">
+                        ok := server.keyLocks[key].TryRLock()
+                        if ok </span><span class="cov8" title="1">{
+                                return true, nil
+                        }</span>
+                case &lt;-ctx.Done():<span class="cov0" title="0">
+                        return false, context.Cause(ctx)</span>
+                }
+                <span class="cov0" title="0">&lt;-ticker.C</span>
+        }
+}
+
+func (server *Server) KeyRUnlock(key string) <span class="cov8" title="1">{
+        server.keyLocks[key].RUnlock()
+}</span>
+
+func (server *Server) KeyExists(key string) bool <span class="cov8" title="1">{
+        return server.keyLocks[key] != nil
+}</span>
+
+func (server *Server) CreateKeyAndLock(ctx context.Context, key string) (bool, error) <span class="cov8" title="1">{
+        server.keyCreationLock.Lock()
+        defer server.keyCreationLock.Unlock()
+
+        if !server.KeyExists(key) </span><span class="cov8" title="1">{
+                keyLock := &amp;sync.RWMutex{}
+                keyLock.Lock()
+                server.keyLocks[key] = keyLock
+                return true, nil
+        }</span>
+
+        <span class="cov8" title="1">return server.KeyLock(ctx, key)</span>
+}
+
+func (server *Server) GetValue(key string) interface{} <span class="cov8" title="1">{
+        return server.store[key]
+}</span>
+
+func (server *Server) SetValue(ctx context.Context, key string, value interface{}) <span class="cov8" title="1">{
+        server.store[key] = value
+        if !server.IsInCluster() </span><span class="cov8" title="1">{
+                server.SnapshotEngine.IncrementChangeCount()
+        }</span>
+}
+
+func (server *Server) GetState() map[string]interface{} <span class="cov0" title="0">{
+        for </span><span class="cov0" title="0">{
+                if !server.StateCopyInProgress.Load() &amp;&amp; !server.StateMutationInProgress.Load() </span><span class="cov0" title="0">{
+                        server.StateCopyInProgress.Store(true)
+                        break</span>
+                }
+        }
+        <span class="cov0" title="0">data := make(map[string]interface{})
+        for k, v := range server.store </span><span class="cov0" title="0">{
+                data[k] = v
+        }</span>
+        <span class="cov0" title="0">server.StateCopyInProgress.Store(false)
+        return data</span>
+}
+</pre>
+		
+		<pre class="file" id="file15" style="display: none">package server
+
+import (
+        "context"
+        "errors"
+        "fmt"
+        "github.com/echovault/echovault/src/utils"
+        "net"
+        "strings"
+)
+
+func (server *Server) GetAllCommands(ctx context.Context) []utils.Command <span class="cov0" title="0">{
+        return server.Commands
+}</span>
+
+func (server *Server) GetACL() interface{} <span class="cov0" title="0">{
+        return server.ACL
+}</span>
+
+func (server *Server) GetPubSub() interface{} <span class="cov0" title="0">{
+        return server.PubSub
+}</span>
+
+func (server *Server) getCommand(cmd string) (utils.Command, error) <span class="cov0" title="0">{
+        for _, command := range server.Commands </span><span class="cov0" title="0">{
+                if strings.EqualFold(command.Command, cmd) </span><span class="cov0" title="0">{
+                        return command, nil
+                }</span>
+        }
+        <span class="cov0" title="0">return utils.Command{}, fmt.Errorf("command %s not supported", cmd)</span>
+}
+
+func (server *Server) handleCommand(ctx context.Context, message []byte, conn *net.Conn, replay bool) ([]byte, error) <span class="cov0" title="0">{
+        cmd, err := utils.Decode(message)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        <span class="cov0" title="0">command, err := server.getCommand(cmd[0])
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        <span class="cov0" title="0">synchronize := command.Sync
+        handler := command.HandlerFunc
+
+        subCommand, ok := utils.GetSubCommand(command, cmd).(utils.SubCommand)
+        if ok </span><span class="cov0" title="0">{
+                synchronize = subCommand.Sync
+                handler = subCommand.HandlerFunc
+        }</span>
+
+        <span class="cov0" title="0">if conn != nil </span><span class="cov0" title="0">{
+                // Authorize connection if it's provided
+                if err = server.ACL.AuthorizeConnection(conn, cmd, command, subCommand); err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+        }
+
+        // If we're not in cluster mode and command/subcommand is a write command, wait for state copy to finish.
+        <span class="cov0" title="0">if utils.IsWriteCommand(command, subCommand) </span><span class="cov0" title="0">{
+                for </span><span class="cov0" title="0">{
+                        if !server.StateCopyInProgress.Load() </span><span class="cov0" title="0">{
+                                server.StateMutationInProgress.Store(true)
+                                break</span>
+                        }
+                }
+        }
+
+        <span class="cov0" title="0">if !server.IsInCluster() || !synchronize </span><span class="cov0" title="0">{
+                res, err := handler(ctx, cmd, server, conn)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+
+                <span class="cov0" title="0">if utils.IsWriteCommand(command, subCommand) &amp;&amp; !replay </span><span class="cov0" title="0">{
+                        go server.AOFEngine.QueueCommand(message)
+                }</span>
+
+                <span class="cov0" title="0">server.StateMutationInProgress.Store(false)
+
+                return res, err</span>
+        }
+
+        // Handle other commands that need to be synced across the cluster
+        <span class="cov0" title="0">if server.raft.IsRaftLeader() </span><span class="cov0" title="0">{
+                res, err := server.raftApply(ctx, cmd)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                <span class="cov0" title="0">return res, err</span>
+        }
+
+        // Forward message to leader and return immediate OK response
+        <span class="cov0" title="0">if server.Config.ForwardCommand </span><span class="cov0" title="0">{
+                server.memberList.ForwardDataMutation(ctx, message)
+                return []byte(utils.OK_RESPONSE), nil
+        }</span>
+
+        <span class="cov0" title="0">return nil, errors.New("not cluster leader, cannot carry out command")</span>
+}
+</pre>
+		
+		<pre class="file" id="file16" style="display: none">package server
+
+import (
+        "context"
+        "crypto/tls"
+        "crypto/x509"
+        "errors"
+        "fmt"
+        "github.com/echovault/echovault/src/memberlist"
+        "github.com/echovault/echovault/src/raft"
+        "github.com/echovault/echovault/src/server/aof"
+        "github.com/echovault/echovault/src/server/snapshot"
+        "github.com/echovault/echovault/src/utils"
+        "io"
+        "log"
+        "net"
+        "os"
+        "sync"
+        "sync/atomic"
+        "time"
+)
+
+type Server struct {
+        Config utils.Config
+
+        ConnID atomic.Uint64
+
+        store           map[string]interface{}
+        keyLocks        map[string]*sync.RWMutex
+        keyCreationLock *sync.Mutex
+
+        Commands []utils.Command
+
+        raft       *raft.Raft
+        memberList *memberlist.MemberList
+
+        CancelCh *chan os.Signal
+
+        ACL    utils.ACL
+        PubSub utils.PubSub
+
+        SnapshotInProgress         atomic.Bool
+        RewriteAOFInProgress       atomic.Bool
+        StateCopyInProgress        atomic.Bool
+        StateMutationInProgress    atomic.Bool
+        LatestSnapshotMilliseconds atomic.Int64 // Unix epoch in milliseconds
+        SnapshotEngine             *snapshot.Engine
+        AOFEngine                  *aof.Engine
+}
+
+type Opts struct {
+        Config   utils.Config
+        ACL      utils.ACL
+        PubSub   utils.PubSub
+        CancelCh *chan os.Signal
+        Commands []utils.Command
+}
+
+func NewServer(opts Opts) *Server <span class="cov8" title="1">{
+        server := &amp;Server{
+                Config:          opts.Config,
+                ACL:             opts.ACL,
+                PubSub:          opts.PubSub,
+                CancelCh:        opts.CancelCh,
+                Commands:        opts.Commands,
+                store:           make(map[string]interface{}),
+                keyLocks:        make(map[string]*sync.RWMutex),
+                keyCreationLock: &amp;sync.Mutex{},
+        }
+        if server.IsInCluster() </span><span class="cov0" title="0">{
+                server.raft = raft.NewRaft(raft.Opts{
+                        Config:     opts.Config,
+                        Server:     server,
+                        GetCommand: server.getCommand,
+                })
+                server.memberList = memberlist.NewMemberList(memberlist.MemberlistOpts{
+                        Config:           opts.Config,
+                        HasJoinedCluster: server.raft.HasJoinedCluster,
+                        AddVoter:         server.raft.AddVoter,
+                        RemoveRaftServer: server.raft.RemoveServer,
+                        IsRaftLeader:     server.raft.IsRaftLeader,
+                        ApplyMutate:      server.raftApply,
+                })
+        }</span> else<span class="cov8" title="1"> {
+                // Set up standalone snapshot engine
+                server.SnapshotEngine = snapshot.NewSnapshotEngine(snapshot.Opts{
+                        Config:                        opts.Config,
+                        StartSnapshot:                 server.StartSnapshot,
+                        FinishSnapshot:                server.FinishSnapshot,
+                        GetState:                      server.GetState,
+                        SetLatestSnapshotMilliseconds: server.SetLatestSnapshot,
+                        GetLatestSnapshotMilliseconds: server.GetLatestSnapshot,
+                        CreateKeyAndLock:              server.CreateKeyAndLock,
+                        KeyUnlock:                     server.KeyUnlock,
+                        SetValue:                      server.SetValue,
+                })
+                // Set up standalone AOF engine
+                server.AOFEngine = aof.NewAOFEngine(aof.Opts{
+                        Config:           opts.Config,
+                        GetState:         server.GetState,
+                        StartRewriteAOF:  server.StartRewriteAOF,
+                        FinishRewriteAOF: server.FinishRewriteAOF,
+                        CreateKeyAndLock: server.CreateKeyAndLock,
+                        KeyUnlock:        server.KeyUnlock,
+                        SetValue:         server.SetValue,
+                        HandleCommand:    server.handleCommand,
+                })
+        }</span>
+        <span class="cov8" title="1">return server</span>
+}
+
+func (server *Server) StartTCP(ctx context.Context) <span class="cov0" title="0">{
+        conf := server.Config
+
+        listenConfig := net.ListenConfig{
+                KeepAlive: 200 * time.Millisecond,
+        }
+
+        listener, err := listenConfig.Listen(ctx, "tcp", fmt.Sprintf("%s:%d", conf.BindAddr, conf.Port))
+
+        if err != nil </span><span class="cov0" title="0">{
+                log.Fatal(err)
+        }</span>
+
+        <span class="cov0" title="0">if !conf.TLS </span><span class="cov0" title="0">{
+                // TCP
+                fmt.Printf("Starting TCP server at Address %s, Port %d...\n", conf.BindAddr, conf.Port)
+        }</span>
+
+        <span class="cov0" title="0">if conf.TLS || conf.MTLS </span><span class="cov0" title="0">{
+                // TLS
+                if conf.TLS </span><span class="cov0" title="0">{
+                        fmt.Printf("Starting mTLS server at Address %s, Port %d...\n", conf.BindAddr, conf.Port)
+                }</span> else<span class="cov0" title="0"> {
+                        fmt.Printf("Starting TLS server at Address %s, Port %d...\n", conf.BindAddr, conf.Port)
+                }</span>
+
+                <span class="cov0" title="0">var certificates []tls.Certificate
+                for _, certKeyPair := range conf.CertKeyPairs </span><span class="cov0" title="0">{
+                        c, err := tls.LoadX509KeyPair(certKeyPair[0], certKeyPair[1])
+                        if err != nil </span><span class="cov0" title="0">{
+                                log.Fatal(err)
+                        }</span>
+                        <span class="cov0" title="0">certificates = append(certificates, c)</span>
+                }
+
+                <span class="cov0" title="0">clientAuth := tls.NoClientCert
+                clientCerts := x509.NewCertPool()
+
+                if conf.MTLS </span><span class="cov0" title="0">{
+                        clientAuth = tls.RequireAndVerifyClientCert
+                        for _, c := range conf.ClientCAs </span><span class="cov0" title="0">{
+                                ca, err := os.Open(c)
+                                if err != nil </span><span class="cov0" title="0">{
+                                        log.Fatal(err)
+                                }</span>
+                                <span class="cov0" title="0">certBytes, err := io.ReadAll(ca)
+                                if err != nil </span><span class="cov0" title="0">{
+                                        log.Fatal(err)
+                                }</span>
+                                <span class="cov0" title="0">if ok := clientCerts.AppendCertsFromPEM(certBytes); !ok </span><span class="cov0" title="0">{
+                                        log.Fatal(err)
+                                }</span>
+                        }
+                }
+
+                <span class="cov0" title="0">listener = tls.NewListener(listener, &amp;tls.Config{
+                        Certificates: certificates,
+                        ClientAuth:   clientAuth,
+                        ClientCAs:    clientCerts,
+                })</span>
+        }
+
+        // Listen to connection
+        <span class="cov0" title="0">for </span><span class="cov0" title="0">{
+                conn, err := listener.Accept()
+                if err != nil </span><span class="cov0" title="0">{
+                        fmt.Println("Could not establish connection")
+                        continue</span>
+                }
+                // Read loop for connection
+                <span class="cov0" title="0">go server.handleConnection(ctx, conn)</span>
+        }
+}
+
+func (server *Server) handleConnection(ctx context.Context, conn net.Conn) <span class="cov0" title="0">{
+        server.ACL.RegisterConnection(&amp;conn)
+
+        w, r := io.Writer(conn), io.Reader(conn)
+
+        cid := server.ConnID.Add(1)
+        ctx = context.WithValue(ctx, utils.ContextConnID("ConnectionID"),
+                fmt.Sprintf("%s-%d", ctx.Value(utils.ContextServerID("ServerID")), cid))
+
+        for </span><span class="cov0" title="0">{
+                message, err := utils.ReadMessage(r)
+
+                if err != nil &amp;&amp; errors.Is(err, io.EOF) </span><span class="cov0" title="0">{
+                        // Connection closed
+                        break</span>
+                }
+
+                <span class="cov0" title="0">if err != nil </span><span class="cov0" title="0">{
+                        log.Println(err)
+                        break</span>
+                }
+
+                <span class="cov0" title="0">res, err := server.handleCommand(ctx, message, &amp;conn, false)
+
+                if err != nil </span><span class="cov0" title="0">{
+                        if _, err = w.Write([]byte(fmt.Sprintf("-Error %s\r\n\r\n", err.Error()))); err != nil </span><span class="cov0" title="0">{
+                                log.Println(err)
+                        }</span>
+                        <span class="cov0" title="0">continue</span>
+                }
+
+                <span class="cov0" title="0">if _, err = w.Write(res); err != nil </span><span class="cov0" title="0">{
+                        log.Println(err)
+                }</span>
+        }
+
+        <span class="cov0" title="0">if err := conn.Close(); err != nil </span><span class="cov0" title="0">{
+                log.Println(err)
+        }</span>
+}
+
+func (server *Server) Start(ctx context.Context) <span class="cov0" title="0">{
+        conf := server.Config
+
+        if conf.TLS &amp;&amp; len(conf.CertKeyPairs) &lt;= 0 </span><span class="cov0" title="0">{
+                log.Fatal("must provide certificate and key file paths for TLS mode")
+                return
+        }</span>
+
+        <span class="cov0" title="0">if server.IsInCluster() </span><span class="cov0" title="0">{
+                // Initialise raft and memberlist
+                server.raft.RaftInit(ctx)
+                server.memberList.MemberListInit(ctx)
+        }</span> else<span class="cov0" title="0"> {
+                // Initialize and start standalone snapshot engine
+                if conf.RestoreSnapshot </span><span class="cov0" title="0">{
+                        err := server.SnapshotEngine.Restore(ctx)
+                        if err != nil </span><span class="cov0" title="0">{
+                                log.Println(err)
+                        }</span>
+                }
+                <span class="cov0" title="0">server.SnapshotEngine.Start(ctx)
+                // Initialize standalone AOF engine
+                if conf.RestoreAOF &amp;&amp; !conf.RestoreSnapshot </span><span class="cov0" title="0">{
+                        err := server.AOFEngine.Restore(ctx)
+                        if err != nil </span><span class="cov0" title="0">{
+                                log.Println(err)
+                        }</span>
+                }
+                <span class="cov0" title="0">server.AOFEngine.Start(ctx)</span>
+        }
+
+        <span class="cov0" title="0">server.StartTCP(ctx)</span>
+}
+
+func (server *Server) TakeSnapshot() error <span class="cov0" title="0">{
+        if server.SnapshotInProgress.Load() </span><span class="cov0" title="0">{
+                return errors.New("snapshot already in progress")
+        }</span>
+
+        <span class="cov0" title="0">go func() </span><span class="cov0" title="0">{
+                if server.IsInCluster() </span><span class="cov0" title="0">{
+                        // Handle snapshot in cluster mode
+                        if err := server.raft.TakeSnapshot(); err != nil </span><span class="cov0" title="0">{
+                                log.Println(err)
+                        }</span>
+                        <span class="cov0" title="0">return</span>
+                }
+                // Handle snapshot in standalone mode
+                <span class="cov0" title="0">if err := server.SnapshotEngine.TakeSnapshot(); err != nil </span><span class="cov0" title="0">{
+                        log.Println(err)
+                }</span>
+        }()
+
+        <span class="cov0" title="0">return nil</span>
+}
+
+func (server *Server) StartSnapshot() <span class="cov0" title="0">{
+        server.SnapshotInProgress.Store(true)
+}</span>
+
+func (server *Server) FinishSnapshot() <span class="cov0" title="0">{
+        server.SnapshotInProgress.Store(false)
+}</span>
+
+func (server *Server) SetLatestSnapshot(msec int64) <span class="cov0" title="0">{
+        server.LatestSnapshotMilliseconds.Store(msec)
+}</span>
+
+func (server *Server) GetLatestSnapshot() int64 <span class="cov0" title="0">{
+        return server.LatestSnapshotMilliseconds.Load()
+}</span>
+
+func (server *Server) StartRewriteAOF() <span class="cov0" title="0">{
+        server.RewriteAOFInProgress.Store(true)
+}</span>
+
+func (server *Server) FinishRewriteAOF() <span class="cov0" title="0">{
+        server.RewriteAOFInProgress.Store(false)
+}</span>
+
+func (server *Server) RewriteAOF() error <span class="cov0" title="0">{
+        if server.RewriteAOFInProgress.Load() </span><span class="cov0" title="0">{
+                return errors.New("aof rewrite in progress")
+        }</span>
+        <span class="cov0" title="0">go func() </span><span class="cov0" title="0">{
+                if err := server.AOFEngine.RewriteLog(); err != nil </span><span class="cov0" title="0">{
+                        log.Println(err)
+                }</span>
+        }()
+        <span class="cov0" title="0">return nil</span>
+}
+
+func (server *Server) ShutDown(ctx context.Context) <span class="cov0" title="0">{
+        if server.IsInCluster() </span><span class="cov0" title="0">{
+                server.raft.RaftShutdown(ctx)
+                server.memberList.MemberListShutdown(ctx)
+        }</span>
+}
+</pre>
+		
+		<pre class="file" id="file17" style="display: none">package snapshot
+
+import (
+        "context"
+        "crypto/md5"
+        "encoding/json"
+        "errors"
+        "fmt"
+        "github.com/echovault/echovault/src/utils"
+        "io"
+        "io/fs"
+        "log"
+        "os"
+        "path"
+        "time"
+)
+
+// This package contains the snapshot engine for standalone mode.
+// Snapshots in cluster mode will be handled using the raft package in the raft layer.
+
+type Manifest struct {
+        LatestSnapshotMilliseconds int64
+        LatestSnapshotHash         [16]byte
+}
+
+type Opts struct {
+        Config                        utils.Config
+        StartSnapshot                 func()
+        FinishSnapshot                func()
+        GetState                      func() map[string]interface{}
+        SetLatestSnapshotMilliseconds func(msec int64)
+        GetLatestSnapshotMilliseconds func() int64
+        CreateKeyAndLock              func(ctx context.Context, key string) (bool, error)
+        KeyUnlock                     func(key string)
+        SetValue                      func(ctx context.Context, key string, value interface{})
+}
+
+type Engine struct {
+        options     Opts
+        changeCount uint64
+}
+
+func NewSnapshotEngine(opts Opts) *Engine <span class="cov8" title="1">{
+        return &amp;Engine{
+                options: opts,
+        }
+}</span>
+
+func (engine *Engine) Start(ctx context.Context) <span class="cov0" title="0">{
+        if engine.options.Config.SnapshotInterval != 0 </span><span class="cov0" title="0">{
+                go func() </span><span class="cov0" title="0">{
+                        for </span><span class="cov0" title="0">{
+                                &lt;-time.After(engine.options.Config.SnapshotInterval)
+                                if engine.changeCount == engine.options.Config.SnapShotThreshold </span><span class="cov0" title="0">{
+                                        if err := engine.TakeSnapshot(); err != nil </span><span class="cov0" title="0">{
+                                                log.Println(err)
+                                        }</span>
+                                }
+                        }
+                }()
+                // Reset change count at startup
+                <span class="cov0" title="0">engine.resetChangeCount()</span>
+        }
+}
+
+func (engine *Engine) TakeSnapshot() error <span class="cov0" title="0">{
+        engine.options.StartSnapshot()
+        defer engine.options.FinishSnapshot()
+
+        // Extract current time
+        now := time.Now()
+        msec := now.UnixNano() / int64(time.Millisecond)
+
+        // Update manifest file to indicate the latest snapshot.
+        // If manifest file does not exist, create it.
+        // Manifest object will contain the following information:
+        //         1. Hash of the snapshot contents.
+        //         2. Unix time of the latest snapshot taken.
+        // The information above will be used to determine whether a snapshot should be taken.
+        // If the hash of the current state equals the hash in the manifest file, skip the snapshot.
+        // Otherwise, take the snapshot and update the latest snapshot timestamp and hash in the manifest file.
+
+        var firstSnapshot bool // Tracks whether the snapshot being attempted is the first one
+
+        dirname := path.Join(engine.options.Config.DataDir, "snapshots")
+        if err := os.MkdirAll(dirname, os.ModePerm); err != nil </span><span class="cov0" title="0">{
+                log.Println(err)
+                return err
+        }</span>
+
+        // Open manifest file
+        <span class="cov0" title="0">var mf *os.File
+        mf, err := os.Open(path.Join(dirname, "manifest.bin"))
+        if err != nil </span><span class="cov0" title="0">{
+                if errors.Is(err, fs.ErrNotExist) </span><span class="cov0" title="0">{
+                        // Create file if it does not exist
+                        mf, err = os.Create(path.Join(dirname, "manifest.bin"))
+                        if err != nil </span><span class="cov0" title="0">{
+                                log.Println(err)
+                                return err
+                        }</span>
+                        <span class="cov0" title="0">firstSnapshot = true</span>
+                } else<span class="cov0" title="0"> {
+                        log.Println(err)
+                        return err
+                }</span>
+        }
+
+        <span class="cov0" title="0">md, err := io.ReadAll(mf)
+        if err != nil </span><span class="cov0" title="0">{
+                log.Println(err)
+                return err
+        }</span>
+        <span class="cov0" title="0">if err := mf.Close(); err != nil </span><span class="cov0" title="0">{
+                log.Println(err)
+                return err
+        }</span>
+
+        <span class="cov0" title="0">manifest := new(Manifest)
+
+        if !firstSnapshot </span><span class="cov0" title="0">{
+                if err = json.Unmarshal(md, manifest); err != nil </span><span class="cov0" title="0">{
+                        log.Println(err)
+                        return err
+                }</span>
+        }
+
+        // Get current state
+        <span class="cov0" title="0">snapshotObject := utils.SnapshotObject{
+                State:                      engine.options.GetState(),
+                LatestSnapshotMilliseconds: engine.options.GetLatestSnapshotMilliseconds(),
+        }
+        out, err := json.Marshal(snapshotObject)
+        if err != nil </span><span class="cov0" title="0">{
+                log.Println(err)
+                return err
+        }</span>
+
+        <span class="cov0" title="0">snapshotHash := md5.Sum(out)
+        if snapshotHash == manifest.LatestSnapshotHash </span><span class="cov0" title="0">{
+                return errors.New("nothing new to snapshot")
+        }</span>
+
+        // Update the snapshotObject
+        <span class="cov0" title="0">snapshotObject.LatestSnapshotMilliseconds = msec
+        // Marshal the updated snapshotObject
+        out, err = json.Marshal(snapshotObject)
+        if err != nil </span><span class="cov0" title="0">{
+                log.Println(err)
+                return err
+        }</span>
+
+        // os.Create will replace the old manifest file
+        <span class="cov0" title="0">mf, err = os.Create(path.Join(dirname, "manifest.bin"))
+        if err != nil </span><span class="cov0" title="0">{
+                log.Println(err)
+                return err
+        }</span>
+
+        // Write the latest manifest data
+        <span class="cov0" title="0">manifest = &amp;Manifest{
+                LatestSnapshotHash:         md5.Sum(out),
+                LatestSnapshotMilliseconds: msec,
+        }
+        mo, err := json.Marshal(manifest)
+        if err != nil </span><span class="cov0" title="0">{
+                log.Println(err)
+                return err
+        }</span>
+        <span class="cov0" title="0">if _, err = mf.Write(mo); err != nil </span><span class="cov0" title="0">{
+                log.Println(err)
+                return err
+        }</span>
+        <span class="cov0" title="0">if err = mf.Sync(); err != nil </span><span class="cov0" title="0">{
+                log.Println(err)
+        }</span>
+        <span class="cov0" title="0">if err = mf.Close(); err != nil </span><span class="cov0" title="0">{
+                log.Println(err)
+                return err
+        }</span>
+
+        // Create snapshot directory
+        <span class="cov0" title="0">dirname = path.Join(engine.options.Config.DataDir, "snapshots", fmt.Sprintf("%d", msec))
+        if err := os.MkdirAll(dirname, os.ModePerm); err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+
+        // Create snapshot file
+        <span class="cov0" title="0">f, err := os.OpenFile(path.Join(dirname, "state.bin"), os.O_WRONLY|os.O_CREATE, os.ModePerm)
+        if err != nil </span><span class="cov0" title="0">{
+                log.Println(err)
+                return err
+        }</span>
+        <span class="cov0" title="0">defer func() </span><span class="cov0" title="0">{
+                if err := f.Close(); err != nil </span><span class="cov0" title="0">{
+                        log.Println(err)
+                }</span>
+        }()
+
+        // Write state to file
+        <span class="cov0" title="0">if _, err = f.Write(out); err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+        <span class="cov0" title="0">if err = f.Sync(); err != nil </span><span class="cov0" title="0">{
+                log.Println(err)
+        }</span>
+
+        // Set the latest snapshot in unix milliseconds
+        <span class="cov0" title="0">engine.options.SetLatestSnapshotMilliseconds(msec)
+
+        // Reset the change count
+        engine.resetChangeCount()
+
+        return nil</span>
+}
+
+func (engine *Engine) Restore(ctx context.Context) error <span class="cov0" title="0">{
+        mf, err := os.Open(path.Join(engine.options.Config.DataDir, "snapshots", "manifest.bin"))
+        if err != nil &amp;&amp; errors.Is(err, fs.ErrNotExist) </span><span class="cov0" title="0">{
+                return errors.New("no snapshot manifest, skipping snapshot restore")
+        }</span>
+        <span class="cov0" title="0">if err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+
+        <span class="cov0" title="0">manifest := new(Manifest)
+
+        md, err := io.ReadAll(mf)
+        if err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+
+        <span class="cov0" title="0">if err = json.Unmarshal(md, manifest); err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+
+        <span class="cov0" title="0">if manifest.LatestSnapshotMilliseconds == 0 </span><span class="cov0" title="0">{
+                return errors.New("no snapshot to restore")
+        }</span>
+
+        <span class="cov0" title="0">sf, err := os.Open(path.Join(
+                engine.options.Config.DataDir,
+                "snapshots",
+                fmt.Sprintf("%d", manifest.LatestSnapshotMilliseconds),
+                "state.bin"))
+        if err != nil &amp;&amp; errors.Is(err, fs.ErrNotExist) </span><span class="cov0" title="0">{
+                return fmt.Errorf("snapshot file %d/state.bin not found, skipping snapshot", manifest.LatestSnapshotMilliseconds)
+        }</span>
+        <span class="cov0" title="0">if err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+
+        <span class="cov0" title="0">sd, err := io.ReadAll(sf)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil
+        }</span>
+
+        <span class="cov0" title="0">snapshotObject := new(utils.SnapshotObject)
+
+        if err = json.Unmarshal(sd, snapshotObject); err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+
+        <span class="cov0" title="0">engine.options.SetLatestSnapshotMilliseconds(snapshotObject.LatestSnapshotMilliseconds)
+
+        for key, value := range snapshotObject.State </span><span class="cov0" title="0">{
+                if _, err = engine.options.CreateKeyAndLock(ctx, key); err != nil </span><span class="cov0" title="0">{
+                        log.Println(fmt.Errorf("could not load value at key %s with error: %s", key, err.Error()))
+                }</span>
+                <span class="cov0" title="0">engine.options.SetValue(ctx, key, value)
+                engine.options.KeyUnlock(key)</span>
+        }
+
+        <span class="cov0" title="0">log.Println("successfully restored latest snapshot")
+
+        return nil</span>
+}
+
+func (engine *Engine) IncrementChangeCount() <span class="cov8" title="1">{
+        engine.changeCount += 1
+}</span>
+
+func (engine *Engine) resetChangeCount() <span class="cov0" title="0">{
+        engine.changeCount = 0
+}</span>
+</pre>
+		
+		<pre class="file" id="file18" style="display: none">package utils
 
 import (
         "encoding/json"
@@ -1065,7 +3509,7 @@ It is a plain text value by default but you can provide a SHA256 hash by adding 
 }
 </pre>
 		
-		<pre class="file" id="file8" style="display: none">package utils
+		<pre class="file" id="file19" style="display: none">package utils
 
 import "sync"
 
@@ -1088,7 +3532,7 @@ func (server *MockServer) SetData(key string, value interface{}) <span class="co
 }</span>
 </pre>
 		
-		<pre class="file" id="file9" style="display: none">package utils
+		<pre class="file" id="file20" style="display: none">package utils
 
 import (
         "bytes"
@@ -1222,8 +3666,8 @@ func IsWriteCommand(command Command, subCommand SubCommand) bool <span class="co
         return slices.Contains(append(command.Categories, subCommand.Categories...), WriteCategory)
 }</span>
 
-func AbsInt(n int) int <span class="cov0" title="0">{
-        if n &lt; 0 </span><span class="cov0" title="0">{
+func AbsInt(n int) int <span class="cov8" title="1">{
+        if n &lt; 0 </span><span class="cov8" title="1">{
                 return -n
         }</span>
         <span class="cov0" title="0">return n</span>
