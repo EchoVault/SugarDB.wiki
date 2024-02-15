@@ -67,7 +67,7 @@
 				
 				<option value="file5">github.com/echovault/echovault/src/modules/get/commands.go (79.5%)</option>
 				
-				<option value="file6">github.com/echovault/echovault/src/modules/hash/commands.go (8.3%)</option>
+				<option value="file6">github.com/echovault/echovault/src/modules/hash/commands.go (82.3%)</option>
 				
 				<option value="file7">github.com/echovault/echovault/src/modules/ping/commands.go (50.0%)</option>
 				
@@ -95,7 +95,7 @@
 				
 				<option value="file19">github.com/echovault/echovault/src/utils/mock.go (0.0%)</option>
 				
-				<option value="file20">github.com/echovault/echovault/src/utils/utils.go (15.6%)</option>
+				<option value="file20">github.com/echovault/echovault/src/utils/utils.go (17.2%)</option>
 				
 				</select>
 			</div>
@@ -822,507 +822,508 @@ func handleHSET(ctx context.Context, cmd []string, server utils.Server, conn *ne
         return []byte(fmt.Sprintf(":%d\r\n\r\n", count)), nil</span>
 }
 
-func handleHGET(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
-        if len(cmd) &lt; 3 </span><span class="cov0" title="0">{
+func handleHGET(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
+        if len(cmd) &lt; 3 </span><span class="cov8" title="1">{
                 return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
         }</span>
 
-        <span class="cov0" title="0">key := cmd[1]
+        <span class="cov8" title="1">key := cmd[1]
         fields := cmd[2:]
 
-        if !server.KeyExists(key) </span><span class="cov0" title="0">{
+        if !server.KeyExists(key) </span><span class="cov8" title="1">{
                 return []byte("$-1\r\n\r\n"), nil
         }</span>
 
-        <span class="cov0" title="0">_, err := server.KeyRLock(ctx, key)
+        <span class="cov8" title="1">_, err := server.KeyRLock(ctx, key)
         if err != nil </span><span class="cov0" title="0">{
                 return nil, err
         }</span>
-        <span class="cov0" title="0">defer server.KeyRUnlock(key)
+        <span class="cov8" title="1">defer server.KeyRUnlock(key)
 
         hash, ok := server.GetValue(key).(map[string]interface{})
-        if !ok </span><span class="cov0" title="0">{
+        if !ok </span><span class="cov8" title="1">{
                 return nil, fmt.Errorf("value at %s is not a hash", key)
         }</span>
 
-        <span class="cov0" title="0">var value interface{}
+        <span class="cov8" title="1">var value interface{}
 
         res := fmt.Sprintf("*%d\r\n", len(fields))
-        for _, field := range fields </span><span class="cov0" title="0">{
+        for _, field := range fields </span><span class="cov8" title="1">{
                 value = hash[field]
-                if value == nil </span><span class="cov0" title="0">{
+                if value == nil </span><span class="cov8" title="1">{
                         res += "$-1\r\n"
                         continue</span>
                 }
-                <span class="cov0" title="0">if s, ok := value.(string); ok </span><span class="cov0" title="0">{
+                <span class="cov8" title="1">if s, ok := value.(string); ok </span><span class="cov8" title="1">{
                         res += fmt.Sprintf("$%d\r\n%s\r\n", len(s), s)
                         continue</span>
                 }
-                <span class="cov0" title="0">if d, ok := value.(int); ok </span><span class="cov0" title="0">{
+                <span class="cov8" title="1">if d, ok := value.(int); ok </span><span class="cov8" title="1">{
                         res += fmt.Sprintf(":%d\r\n", d)
                         continue</span>
                 }
-                <span class="cov0" title="0">if f, ok := value.(float64); ok </span><span class="cov0" title="0">{
+                <span class="cov8" title="1">if f, ok := value.(float64); ok </span><span class="cov8" title="1">{
                         fs := strconv.FormatFloat(f, 'f', -1, 64)
                         res += fmt.Sprintf("$%d\r\n%s\r\n", len(fs), fs)
                         continue</span>
                 }
                 <span class="cov0" title="0">res += fmt.Sprintf("$-1\r\n")</span>
         }
-        <span class="cov0" title="0">res += "\r\n"
+        <span class="cov8" title="1">res += "\r\n"
 
         return []byte(res), nil</span>
 }
 
-func handleHSTRLEN(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
-        if len(cmd) &lt; 3 </span><span class="cov0" title="0">{
+func handleHSTRLEN(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
+        if len(cmd) &lt; 3 </span><span class="cov8" title="1">{
                 return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
         }</span>
 
-        <span class="cov0" title="0">key := cmd[1]
+        <span class="cov8" title="1">key := cmd[1]
         fields := cmd[2:]
 
-        if !server.KeyExists(key) </span><span class="cov0" title="0">{
+        if !server.KeyExists(key) </span><span class="cov8" title="1">{
                 return []byte("$-1\r\n\r\n"), nil
         }</span>
 
-        <span class="cov0" title="0">_, err := server.KeyRLock(ctx, key)
+        <span class="cov8" title="1">_, err := server.KeyRLock(ctx, key)
         if err != nil </span><span class="cov0" title="0">{
                 return nil, err
         }</span>
-        <span class="cov0" title="0">defer server.KeyRUnlock(key)
+        <span class="cov8" title="1">defer server.KeyRUnlock(key)
 
         hash, ok := server.GetValue(key).(map[string]interface{})
-        if !ok </span><span class="cov0" title="0">{
+        if !ok </span><span class="cov8" title="1">{
                 return nil, fmt.Errorf("value at %s is not a hash", key)
         }</span>
 
-        <span class="cov0" title="0">var value interface{}
+        <span class="cov8" title="1">var value interface{}
 
         res := fmt.Sprintf("*%d\r\n", len(fields))
-        for _, field := range fields </span><span class="cov0" title="0">{
+        for _, field := range fields </span><span class="cov8" title="1">{
                 value = hash[field]
-                if value == nil </span><span class="cov0" title="0">{
+                if value == nil </span><span class="cov8" title="1">{
                         res += ":0\r\n"
                         continue</span>
                 }
-                <span class="cov0" title="0">if s, ok := value.(string); ok </span><span class="cov0" title="0">{
+                <span class="cov8" title="1">if s, ok := value.(string); ok </span><span class="cov8" title="1">{
                         res += fmt.Sprintf(":%d\r\n", len(s))
                         continue</span>
                 }
-                <span class="cov0" title="0">if f, ok := value.(float64); ok </span><span class="cov0" title="0">{
+                <span class="cov8" title="1">if f, ok := value.(float64); ok </span><span class="cov8" title="1">{
                         fs := strconv.FormatFloat(f, 'f', -1, 64)
                         res += fmt.Sprintf(":%d\r\n", len(fs))
                         continue</span>
                 }
-                <span class="cov0" title="0">if d, ok := value.(int); ok </span><span class="cov0" title="0">{
-                        res += fmt.Sprintf(":%d\r\n", d)
+                <span class="cov8" title="1">if d, ok := value.(int); ok </span><span class="cov8" title="1">{
+                        res += fmt.Sprintf(":%d\r\n", len(strconv.Itoa(d)))
                         continue</span>
                 }
                 <span class="cov0" title="0">res += ":0\r\n"</span>
         }
-        <span class="cov0" title="0">res += "\r\n"
+        <span class="cov8" title="1">res += "\r\n"
 
         return []byte(res), nil</span>
 }
 
-func handleHVALS(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
-        if len(cmd) != 2 </span><span class="cov0" title="0">{
+func handleHVALS(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
+        if len(cmd) != 2 </span><span class="cov8" title="1">{
                 return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
         }</span>
-        <span class="cov0" title="0">key := cmd[1]
+        <span class="cov8" title="1">key := cmd[1]
 
-        if !server.KeyExists(key) </span><span class="cov0" title="0">{
+        if !server.KeyExists(key) </span><span class="cov8" title="1">{
                 return []byte("*0\r\n\r\n"), nil
         }</span>
 
-        <span class="cov0" title="0">_, err := server.KeyRLock(ctx, key)
+        <span class="cov8" title="1">_, err := server.KeyRLock(ctx, key)
         if err != nil </span><span class="cov0" title="0">{
                 return nil, err
         }</span>
-        <span class="cov0" title="0">defer server.KeyRUnlock(key)
+        <span class="cov8" title="1">defer server.KeyRUnlock(key)
 
         hash, ok := server.GetValue(key).(map[string]interface{})
-        if !ok </span><span class="cov0" title="0">{
+        if !ok </span><span class="cov8" title="1">{
                 return nil, fmt.Errorf("value at %s is not a hash", key)
         }</span>
 
-        <span class="cov0" title="0">res := fmt.Sprintf("*%d\r\n", len(hash))
-        for _, val := range hash </span><span class="cov0" title="0">{
-                if s, ok := val.(string); ok </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">res := fmt.Sprintf("*%d\r\n", len(hash))
+        for _, val := range hash </span><span class="cov8" title="1">{
+                if s, ok := val.(string); ok </span><span class="cov8" title="1">{
                         res += fmt.Sprintf("$%d\r\n%s\r\n", len(s), s)
                         continue</span>
                 }
-                <span class="cov0" title="0">if f, ok := val.(float64); ok </span><span class="cov0" title="0">{
+                <span class="cov8" title="1">if f, ok := val.(float64); ok </span><span class="cov8" title="1">{
                         fs := strconv.FormatFloat(f, 'f', -1, 64)
                         res += fmt.Sprintf("$%d\r\n%s\r\n", len(fs), fs)
                         continue</span>
                 }
-                <span class="cov0" title="0">if d, ok := val.(int); ok </span><span class="cov0" title="0">{
+                <span class="cov8" title="1">if d, ok := val.(int); ok </span><span class="cov8" title="1">{
                         res += fmt.Sprintf(":%d\r\n", d)
                 }</span>
         }
-        <span class="cov0" title="0">res += "\r\n"
+        <span class="cov8" title="1">res += "\r\n"
 
         return []byte(res), nil</span>
 }
 
-func handleHRANDFIELD(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
-        if len(cmd) &lt; 2 || len(cmd) &gt; 4 </span><span class="cov0" title="0">{
+func handleHRANDFIELD(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
+        if len(cmd) &lt; 2 || len(cmd) &gt; 4 </span><span class="cov8" title="1">{
                 return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
         }</span>
 
-        <span class="cov0" title="0">key := cmd[1]
+        <span class="cov8" title="1">key := cmd[1]
 
         count := 1
-        if len(cmd) &gt;= 3 </span><span class="cov0" title="0">{
+        if len(cmd) &gt;= 3 </span><span class="cov8" title="1">{
                 c, err := strconv.Atoi(cmd[2])
-                if err != nil </span><span class="cov0" title="0">{
+                if err != nil </span><span class="cov8" title="1">{
                         return nil, errors.New("count must be an integer")
                 }</span>
-                <span class="cov0" title="0">if c == 0 </span><span class="cov0" title="0">{
+                <span class="cov8" title="1">if c == 0 </span><span class="cov0" title="0">{
                         return []byte("*0\r\n\r\n"), nil
                 }</span>
-                <span class="cov0" title="0">count = c</span>
+                <span class="cov8" title="1">count = c</span>
         }
 
-        <span class="cov0" title="0">withvalues := false
-        if len(cmd) == 4 </span><span class="cov0" title="0">{
-                if strings.EqualFold(cmd[3], "withvalues") </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">withvalues := false
+        if len(cmd) == 4 </span><span class="cov8" title="1">{
+                if strings.EqualFold(cmd[3], "withvalues") </span><span class="cov8" title="1">{
                         withvalues = true
-                }</span> else<span class="cov0" title="0"> {
+                }</span> else<span class="cov8" title="1"> {
                         return nil, errors.New("result modifier must be withvalues")
                 }</span>
         }
 
-        <span class="cov0" title="0">if !server.KeyExists(key) </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">if !server.KeyExists(key) </span><span class="cov0" title="0">{
                 return []byte("*0\r\n\r\n"), nil
         }</span>
 
-        <span class="cov0" title="0">if _, err := server.KeyRLock(ctx, key); err != nil </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">if _, err := server.KeyRLock(ctx, key); err != nil </span><span class="cov0" title="0">{
                 return nil, err
         }</span>
-        <span class="cov0" title="0">defer server.KeyRUnlock(key)
+        <span class="cov8" title="1">defer server.KeyRUnlock(key)
 
         hash, ok := server.GetValue(key).(map[string]interface{})
-        if !ok </span><span class="cov0" title="0">{
+        if !ok </span><span class="cov8" title="1">{
                 return nil, fmt.Errorf("value at %s is not a hash", key)
         }</span>
 
         // If count is the &gt;= hash length, then return the entire hash
-        <span class="cov0" title="0">if count &gt;= len(hash) </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">if count &gt;= len(hash) </span><span class="cov8" title="1">{
                 res := fmt.Sprintf("*%d\r\n", len(hash))
-                if withvalues </span><span class="cov0" title="0">{
+                if withvalues </span><span class="cov8" title="1">{
                         res = fmt.Sprintf("*%d\r\n", len(hash)*2)
                 }</span>
-                <span class="cov0" title="0">for field, value := range hash </span><span class="cov0" title="0">{
+                <span class="cov8" title="1">for field, value := range hash </span><span class="cov8" title="1">{
                         res += fmt.Sprintf("$%d\r\n%s\r\n", len(field), field)
-                        if withvalues </span><span class="cov0" title="0">{
-                                if s, ok := value.(string); ok </span><span class="cov0" title="0">{
+                        if withvalues </span><span class="cov8" title="1">{
+                                if s, ok := value.(string); ok </span><span class="cov8" title="1">{
                                         res += fmt.Sprintf("$%d\r\n%s\r\n", len(s), s)
                                         continue</span>
                                 }
-                                <span class="cov0" title="0">if f, ok := value.(float64); ok </span><span class="cov0" title="0">{
+                                <span class="cov8" title="1">if f, ok := value.(float64); ok </span><span class="cov8" title="1">{
                                         fs := strconv.FormatFloat(f, 'f', -1, 64)
                                         res += fmt.Sprintf("$%d\r\n%s\r\n", len(fs), fs)
                                         continue</span>
                                 }
-                                <span class="cov0" title="0">if d, ok := value.(int); ok </span><span class="cov0" title="0">{
+                                <span class="cov8" title="1">if d, ok := value.(int); ok </span><span class="cov8" title="1">{
                                         res += fmt.Sprintf(":%d\r\n", d)
                                         continue</span>
                                 }
                         }
                 }
-                <span class="cov0" title="0">res += "\r\n"
+                <span class="cov8" title="1">res += "\r\n"
                 return []byte(res), nil</span>
         }
 
         // Get all the fields
-        <span class="cov0" title="0">var fields []string
-        for field, _ := range hash </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">var fields []string
+        for field, _ := range hash </span><span class="cov8" title="1">{
                 fields = append(fields, field)
         }</span>
 
         // Pluck fields and return them
-        <span class="cov0" title="0">var pluckedFields []string
+        <span class="cov8" title="1">var pluckedFields []string
         var n int
-        for i := 0; i &lt; utils.AbsInt(count); i++ </span><span class="cov0" title="0">{
+        for i := 0; i &lt; utils.AbsInt(count); i++ </span><span class="cov8" title="1">{
                 n = rand.Intn(len(fields))
                 pluckedFields = append(pluckedFields, fields[n])
                 // If count is positive, remove the current field from list of fields
-                if count &gt; 0 </span><span class="cov0" title="0">{
-                        fields = slices.DeleteFunc(fields, func(s string) bool </span><span class="cov0" title="0">{
+                if count &gt; 0 </span><span class="cov8" title="1">{
+                        fields = slices.DeleteFunc(fields, func(s string) bool </span><span class="cov8" title="1">{
                                 return s == fields[n]
                         }</span>)
                 }
         }
 
-        <span class="cov0" title="0">res := fmt.Sprintf("*%d\r\n", len(pluckedFields))
-        if withvalues </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">res := fmt.Sprintf("*%d\r\n", len(pluckedFields))
+        if withvalues </span><span class="cov8" title="1">{
                 res = fmt.Sprintf("*%d\r\n", len(pluckedFields)*2)
         }</span>
-        <span class="cov0" title="0">for _, field := range pluckedFields </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">for _, field := range pluckedFields </span><span class="cov8" title="1">{
                 res += fmt.Sprintf("$%d\r\n%s\r\n", len(field), field)
-                if withvalues </span><span class="cov0" title="0">{
-                        if s, ok := hash[field].(string); ok </span><span class="cov0" title="0">{
+                if withvalues </span><span class="cov8" title="1">{
+                        if s, ok := hash[field].(string); ok </span><span class="cov8" title="1">{
                                 res += fmt.Sprintf("$%d\r\n%s\r\n", len(s), s)
                                 continue</span>
                         }
-                        <span class="cov0" title="0">if f, ok := hash[field].(float64); ok </span><span class="cov0" title="0">{
+                        <span class="cov8" title="1">if f, ok := hash[field].(float64); ok </span><span class="cov0" title="0">{
                                 fs := strconv.FormatFloat(f, 'f', -1, 64)
                                 res += fmt.Sprintf("$%d\r\n%s\r\n", len(fs), fs)
                                 continue</span>
                         }
-                        <span class="cov0" title="0">if d, ok := hash[field].(int); ok </span><span class="cov0" title="0">{
+                        <span class="cov8" title="1">if d, ok := hash[field].(int); ok </span><span class="cov8" title="1">{
                                 res += fmt.Sprintf(":%d\r\n", d)
                                 continue</span>
                         }
                 }
         }
-        <span class="cov0" title="0">res += "\r\n"
+        <span class="cov8" title="1">res += "\r\n"
 
         return []byte(res), nil</span>
 }
 
-func handleHLEN(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
-        if len(cmd) != 2 </span><span class="cov0" title="0">{
+func handleHLEN(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
+        if len(cmd) != 2 </span><span class="cov8" title="1">{
                 return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
         }</span>
 
-        <span class="cov0" title="0">key := cmd[1]
+        <span class="cov8" title="1">key := cmd[1]
 
-        if !server.KeyExists(key) </span><span class="cov0" title="0">{
+        if !server.KeyExists(key) </span><span class="cov8" title="1">{
                 return []byte(":0\r\n\r\n"), nil
         }</span>
 
-        <span class="cov0" title="0">if _, err := server.KeyRLock(ctx, key); err != nil </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">if _, err := server.KeyRLock(ctx, key); err != nil </span><span class="cov0" title="0">{
                 return nil, err
         }</span>
-        <span class="cov0" title="0">defer server.KeyRUnlock(key)
+        <span class="cov8" title="1">defer server.KeyRUnlock(key)
 
         hash, ok := server.GetValue(key).(map[string]interface{})
-        if !ok </span><span class="cov0" title="0">{
+        if !ok </span><span class="cov8" title="1">{
                 return nil, fmt.Errorf("value at %s is not a hash", key)
         }</span>
 
-        <span class="cov0" title="0">return []byte(fmt.Sprintf(":%d\r\n\r\n", len(hash))), nil</span>
+        <span class="cov8" title="1">return []byte(fmt.Sprintf(":%d\r\n\r\n", len(hash))), nil</span>
 }
 
-func handleHKEYS(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
-        if len(cmd) != 2 </span><span class="cov0" title="0">{
+func handleHKEYS(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
+        if len(cmd) != 2 </span><span class="cov8" title="1">{
                 return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
         }</span>
 
-        <span class="cov0" title="0">key := cmd[1]
+        <span class="cov8" title="1">key := cmd[1]
 
-        if !server.KeyExists(key) </span><span class="cov0" title="0">{
+        if !server.KeyExists(key) </span><span class="cov8" title="1">{
                 return []byte("*0\r\n\r\n"), nil
         }</span>
 
-        <span class="cov0" title="0">if _, err := server.KeyRLock(ctx, key); err != nil </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">if _, err := server.KeyRLock(ctx, key); err != nil </span><span class="cov0" title="0">{
                 return nil, err
         }</span>
-        <span class="cov0" title="0">defer server.KeyRUnlock(key)
+        <span class="cov8" title="1">defer server.KeyRUnlock(key)
 
         hash, ok := server.GetValue(key).(map[string]interface{})
-        if !ok </span><span class="cov0" title="0">{
+        if !ok </span><span class="cov8" title="1">{
                 return nil, fmt.Errorf("value at %s is not a hash", key)
         }</span>
 
-        <span class="cov0" title="0">res := fmt.Sprintf("*%d\r\n", len(hash))
-        for field, _ := range hash </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">res := fmt.Sprintf("*%d\r\n", len(hash))
+        for field, _ := range hash </span><span class="cov8" title="1">{
                 res += fmt.Sprintf("$%d\r\n%s\r\n", len(field), field)
         }</span>
-        <span class="cov0" title="0">res += "\r\n"
+        <span class="cov8" title="1">res += "\r\n"
 
         return []byte(res), nil</span>
 }
 
-func handleINCRBY(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
-        if len(cmd) != 4 </span><span class="cov0" title="0">{
+func handleHINCRBY(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
+        if len(cmd) != 4 </span><span class="cov8" title="1">{
                 return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
         }</span>
 
-        <span class="cov0" title="0">key := cmd[1]
+        <span class="cov8" title="1">key := cmd[1]
         field := cmd[2]
 
         var intIncrement int
         var floatIncrement float64
-        if strings.EqualFold(cmd[0], "hincrbyfloat") </span><span class="cov0" title="0">{
+
+        if strings.EqualFold(cmd[0], "hincrbyfloat") </span><span class="cov8" title="1">{
                 f, err := strconv.ParseFloat(cmd[3], 64)
-                if err != nil </span><span class="cov0" title="0">{
+                if err != nil </span><span class="cov8" title="1">{
                         return nil, errors.New("increment must be a float")
                 }</span>
-                <span class="cov0" title="0">floatIncrement = f</span>
-        } else<span class="cov0" title="0"> {
+                <span class="cov8" title="1">floatIncrement = f</span>
+        } else<span class="cov8" title="1"> {
                 i, err := strconv.Atoi(cmd[3])
-                if err != nil </span><span class="cov0" title="0">{
+                if err != nil </span><span class="cov8" title="1">{
                         return nil, errors.New("increment must be an integer")
                 }</span>
-                <span class="cov0" title="0">intIncrement = i</span>
+                <span class="cov8" title="1">intIncrement = i</span>
         }
 
-        <span class="cov0" title="0">if !server.KeyExists(key) </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">if !server.KeyExists(key) </span><span class="cov8" title="1">{
                 if _, err := server.CreateKeyAndLock(ctx, key); err != nil </span><span class="cov0" title="0">{
                         return nil, err
                 }</span>
-                <span class="cov0" title="0">defer server.KeyUnlock(key)
+                <span class="cov8" title="1">defer server.KeyUnlock(key)
                 hash := make(map[string]interface{})
-                if strings.EqualFold(cmd[0], "hincrbyfloat") </span><span class="cov0" title="0">{
+                if strings.EqualFold(cmd[0], "hincrbyfloat") </span><span class="cov8" title="1">{
                         hash[field] = floatIncrement
                         server.SetValue(ctx, key, hash)
                         return []byte(fmt.Sprintf("+%s\r\n\r\n", strconv.FormatFloat(floatIncrement, 'f', -1, 64))), nil
-                }</span> else<span class="cov0" title="0"> {
+                }</span> else<span class="cov8" title="1"> {
                         hash[field] = intIncrement
                         server.SetValue(ctx, key, hash)
                         return []byte(fmt.Sprintf(":%d\r\n\r\n", intIncrement)), nil
                 }</span>
         }
 
-        <span class="cov0" title="0">if _, err := server.KeyLock(ctx, key); err != nil </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">if _, err := server.KeyLock(ctx, key); err != nil </span><span class="cov0" title="0">{
                 return nil, err
         }</span>
-        <span class="cov0" title="0">defer server.KeyUnlock(key)
+        <span class="cov8" title="1">defer server.KeyUnlock(key)
 
         hash, ok := server.GetValue(key).(map[string]interface{})
-        if !ok </span><span class="cov0" title="0">{
+        if !ok </span><span class="cov8" title="1">{
                 return nil, fmt.Errorf("value at %s is not a hash", key)
         }</span>
 
-        <span class="cov0" title="0">if hash[field] == nil </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">if hash[field] == nil </span><span class="cov0" title="0">{
                 hash[field] = 0
         }</span>
 
-        <span class="cov0" title="0">switch hash[field].(type) </span>{
-        default:<span class="cov0" title="0">
-                return nil, errors.New("hash value is not an integer")</span>
-        case int:<span class="cov0" title="0">
+        <span class="cov8" title="1">switch hash[field].(type) </span>{
+        default:<span class="cov8" title="1">
+                return nil, fmt.Errorf("value at field %s is not a number", field)</span>
+        case int:<span class="cov8" title="1">
                 i, _ := hash[field].(int)
                 if strings.EqualFold(cmd[0], "hincrbyfloat") </span><span class="cov0" title="0">{
                         hash[field] = float64(i) + floatIncrement
-                }</span> else<span class="cov0" title="0"> {
+                }</span> else<span class="cov8" title="1"> {
                         hash[field] = i + intIncrement
                 }</span>
-        case float64:<span class="cov0" title="0">
+        case float64:<span class="cov8" title="1">
                 f, _ := hash[field].(float64)
-                if strings.EqualFold(cmd[0], "hincrbyfloat") </span><span class="cov0" title="0">{
+                if strings.EqualFold(cmd[0], "hincrbyfloat") </span><span class="cov8" title="1">{
                         hash[field] = f + floatIncrement
                 }</span> else<span class="cov0" title="0"> {
                         hash[field] = f + float64(intIncrement)
                 }</span>
         }
 
-        <span class="cov0" title="0">server.SetValue(ctx, key, hash)
+        <span class="cov8" title="1">server.SetValue(ctx, key, hash)
 
-        if f, ok := hash[field].(float64); ok </span><span class="cov0" title="0">{
+        if f, ok := hash[field].(float64); ok </span><span class="cov8" title="1">{
                 return []byte(fmt.Sprintf("+%s\r\n\r\n", strconv.FormatFloat(f, 'f', -1, 64))), nil
         }</span>
 
-        <span class="cov0" title="0">i, _ := hash[field].(int)
+        <span class="cov8" title="1">i, _ := hash[field].(int)
         return []byte(fmt.Sprintf(":%d\r\n\r\n", i)), nil</span>
 }
 
-func handleHGETALL(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
-        if len(cmd) != 2 </span><span class="cov0" title="0">{
+func handleHGETALL(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
+        if len(cmd) != 2 </span><span class="cov8" title="1">{
                 return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
         }</span>
 
-        <span class="cov0" title="0">key := cmd[1]
+        <span class="cov8" title="1">key := cmd[1]
 
-        if !server.KeyExists(key) </span><span class="cov0" title="0">{
+        if !server.KeyExists(key) </span><span class="cov8" title="1">{
                 return []byte("*0\r\n\r\n"), nil
         }</span>
 
-        <span class="cov0" title="0">if _, err := server.KeyRLock(ctx, key); err != nil </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">if _, err := server.KeyRLock(ctx, key); err != nil </span><span class="cov0" title="0">{
                 return nil, err
         }</span>
-        <span class="cov0" title="0">defer server.KeyRUnlock(key)
+        <span class="cov8" title="1">defer server.KeyRUnlock(key)
 
         hash, ok := server.GetValue(key).(map[string]interface{})
-        if !ok </span><span class="cov0" title="0">{
+        if !ok </span><span class="cov8" title="1">{
                 return nil, fmt.Errorf("value at %s is not a hash", key)
         }</span>
 
-        <span class="cov0" title="0">res := fmt.Sprintf("*%d\r\n", len(hash)*2)
-        for field, value := range hash </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">res := fmt.Sprintf("*%d\r\n", len(hash)*2)
+        for field, value := range hash </span><span class="cov8" title="1">{
                 res += fmt.Sprintf("$%d\r\n%s\r\n", len(field), field)
-                if s, ok := value.(string); ok </span><span class="cov0" title="0">{
+                if s, ok := value.(string); ok </span><span class="cov8" title="1">{
                         res += fmt.Sprintf("$%d\r\n%s\r\n", len(s), s)
                 }</span>
-                <span class="cov0" title="0">if f, ok := value.(float64); ok </span><span class="cov0" title="0">{
+                <span class="cov8" title="1">if f, ok := value.(float64); ok </span><span class="cov8" title="1">{
                         fs := strconv.FormatFloat(f, 'f', -1, 64)
                         res += fmt.Sprintf("$%d\r\n%s\r\n", len(fs), fs)
                 }</span>
-                <span class="cov0" title="0">if d, ok := value.(int); ok </span><span class="cov0" title="0">{
+                <span class="cov8" title="1">if d, ok := value.(int); ok </span><span class="cov8" title="1">{
                         res += fmt.Sprintf(":%d\r\n", d)
                 }</span>
         }
-        <span class="cov0" title="0">res += "\r\n"
+        <span class="cov8" title="1">res += "\r\n"
 
         return []byte(res), nil</span>
 }
 
-func handleHEXISTS(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
-        if len(cmd) != 3 </span><span class="cov0" title="0">{
+func handleHEXISTS(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
+        if len(cmd) != 3 </span><span class="cov8" title="1">{
                 return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
         }</span>
 
-        <span class="cov0" title="0">key := cmd[1]
+        <span class="cov8" title="1">key := cmd[1]
         field := cmd[2]
 
-        if !server.KeyExists(key) </span><span class="cov0" title="0">{
+        if !server.KeyExists(key) </span><span class="cov8" title="1">{
                 return []byte(":0\r\n\r\n"), nil
         }</span>
 
-        <span class="cov0" title="0">if _, err := server.KeyRLock(ctx, key); err != nil </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">if _, err := server.KeyRLock(ctx, key); err != nil </span><span class="cov0" title="0">{
                 return nil, err
         }</span>
-        <span class="cov0" title="0">defer server.KeyRUnlock(key)
+        <span class="cov8" title="1">defer server.KeyRUnlock(key)
 
         hash, ok := server.GetValue(key).(map[string]interface{})
-        if !ok </span><span class="cov0" title="0">{
+        if !ok </span><span class="cov8" title="1">{
                 return nil, fmt.Errorf("value at %s is not a hash", key)
         }</span>
 
-        <span class="cov0" title="0">if hash[field] != nil </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">if hash[field] != nil </span><span class="cov8" title="1">{
                 return []byte(":1\r\n\r\n"), nil
         }</span>
 
         <span class="cov0" title="0">return []byte(":0\r\n\r\n"), nil</span>
 }
 
-func handleHDEL(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
-        if len(cmd) &lt; 3 </span><span class="cov0" title="0">{
+func handleHDEL(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
+        if len(cmd) &lt; 3 </span><span class="cov8" title="1">{
                 return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
         }</span>
 
-        <span class="cov0" title="0">key := cmd[1]
+        <span class="cov8" title="1">key := cmd[1]
         fields := cmd[2:]
 
-        if !server.KeyExists(key) </span><span class="cov0" title="0">{
+        if !server.KeyExists(key) </span><span class="cov8" title="1">{
                 return []byte(":0\r\n\r\n"), nil
         }</span>
 
-        <span class="cov0" title="0">if _, err := server.KeyLock(ctx, key); err != nil </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">if _, err := server.KeyLock(ctx, key); err != nil </span><span class="cov0" title="0">{
                 return nil, err
         }</span>
-        <span class="cov0" title="0">defer server.KeyUnlock(key)
+        <span class="cov8" title="1">defer server.KeyUnlock(key)
 
         hash, ok := server.GetValue(key).(map[string]interface{})
-        if !ok </span><span class="cov0" title="0">{
+        if !ok </span><span class="cov8" title="1">{
                 return nil, fmt.Errorf("value at %s is not a hash", key)
         }</span>
 
-        <span class="cov0" title="0">count := 0
+        <span class="cov8" title="1">count := 0
 
-        for _, field := range fields </span><span class="cov0" title="0">{
-                if hash[field] != nil </span><span class="cov0" title="0">{
+        for _, field := range fields </span><span class="cov8" title="1">{
+                if hash[field] != nil </span><span class="cov8" title="1">{
                         delete(hash, field)
                         count += 1
                 }</span>
         }
 
-        <span class="cov0" title="0">server.SetValue(ctx, key, hash)
+        <span class="cov8" title="1">server.SetValue(ctx, key, hash)
 
         return []byte(fmt.Sprintf(":%d\r\n\r\n", count)), nil</span>
 }
@@ -1358,7 +1359,7 @@ func Commands() []utils.Command <span class="cov0" title="0">{
                 {
                         Command:     "hget",
                         Categories:  []string{utils.HashCategory, utils.ReadCategory, utils.FastCategory},
-                        Description: `(HGET key field [field ...]) Retrieve the of each of the listed fields from the hash`,
+                        Description: `(HGET key field [field ...]) Retrieve the value of each of the listed fields from the hash`,
                         Sync:        false,
                         KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
                                 if len(cmd) &lt; 3 </span><span class="cov0" title="0">{
@@ -1448,7 +1449,7 @@ Return the string length of the values stored at the specified fields. 0 if the 
                                 }</span>
                                 <span class="cov0" title="0">return cmd[1:2], nil</span>
                         },
-                        HandlerFunc: handleINCRBY,
+                        HandlerFunc: handleHINCRBY,
                 },
                 {
                         Command:     "hincrby",
@@ -1461,7 +1462,7 @@ Return the string length of the values stored at the specified fields. 0 if the 
                                 }</span>
                                 <span class="cov0" title="0">return cmd[1:2], nil</span>
                         },
-                        HandlerFunc: handleINCRBY,
+                        HandlerFunc: handleHINCRBY,
                 },
                 {
                         Command:     "hgetall",
@@ -3579,7 +3580,7 @@ func AbsInt(n int) int <span class="cov8" title="1">{
         if n &lt; 0 </span><span class="cov8" title="1">{
                 return -n
         }</span>
-        <span class="cov0" title="0">return n</span>
+        <span class="cov8" title="1">return n</span>
 }
 </pre>
 		
