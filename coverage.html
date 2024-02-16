@@ -69,33 +69,35 @@
 				
 				<option value="file6">github.com/echovault/echovault/src/modules/hash/commands.go (82.3%)</option>
 				
-				<option value="file7">github.com/echovault/echovault/src/modules/ping/commands.go (50.0%)</option>
+				<option value="file7">github.com/echovault/echovault/src/modules/list/commands.go (80.1%)</option>
 				
-				<option value="file8">github.com/echovault/echovault/src/modules/string/commands.go (79.2%)</option>
+				<option value="file8">github.com/echovault/echovault/src/modules/ping/commands.go (50.0%)</option>
 				
-				<option value="file9">github.com/echovault/echovault/src/raft/fms_snapshot.go (0.0%)</option>
+				<option value="file9">github.com/echovault/echovault/src/modules/string/commands.go (79.2%)</option>
 				
-				<option value="file10">github.com/echovault/echovault/src/raft/fsm.go (0.0%)</option>
+				<option value="file10">github.com/echovault/echovault/src/raft/fms_snapshot.go (0.0%)</option>
 				
-				<option value="file11">github.com/echovault/echovault/src/raft/raft.go (0.0%)</option>
+				<option value="file11">github.com/echovault/echovault/src/raft/fsm.go (0.0%)</option>
 				
-				<option value="file12">github.com/echovault/echovault/src/server/aof/aof.go (1.1%)</option>
+				<option value="file12">github.com/echovault/echovault/src/raft/raft.go (0.0%)</option>
 				
-				<option value="file13">github.com/echovault/echovault/src/server/cluster.go (6.2%)</option>
+				<option value="file13">github.com/echovault/echovault/src/server/aof/aof.go (1.1%)</option>
 				
-				<option value="file14">github.com/echovault/echovault/src/server/keyspace.go (67.5%)</option>
+				<option value="file14">github.com/echovault/echovault/src/server/cluster.go (6.2%)</option>
 				
-				<option value="file15">github.com/echovault/echovault/src/server/modules.go (0.0%)</option>
+				<option value="file15">github.com/echovault/echovault/src/server/keyspace.go (67.5%)</option>
 				
-				<option value="file16">github.com/echovault/echovault/src/server/server.go (4.7%)</option>
+				<option value="file16">github.com/echovault/echovault/src/server/modules.go (0.0%)</option>
 				
-				<option value="file17">github.com/echovault/echovault/src/server/snapshot/snapshot.go (1.6%)</option>
+				<option value="file17">github.com/echovault/echovault/src/server/server.go (4.7%)</option>
 				
-				<option value="file18">github.com/echovault/echovault/src/utils/config.go (0.0%)</option>
+				<option value="file18">github.com/echovault/echovault/src/server/snapshot/snapshot.go (1.6%)</option>
 				
-				<option value="file19">github.com/echovault/echovault/src/utils/mock.go (0.0%)</option>
+				<option value="file19">github.com/echovault/echovault/src/utils/config.go (0.0%)</option>
 				
-				<option value="file20">github.com/echovault/echovault/src/utils/utils.go (17.2%)</option>
+				<option value="file20">github.com/echovault/echovault/src/utils/mock.go (0.0%)</option>
+				
+				<option value="file21">github.com/echovault/echovault/src/utils/utils.go (16.7%)</option>
 				
 				</select>
 			</div>
@@ -1068,12 +1070,12 @@ func handleHRANDFIELD(ctx context.Context, cmd []string, server utils.Server, co
                                 res += fmt.Sprintf("$%d\r\n%s\r\n", len(s), s)
                                 continue</span>
                         }
-                        <span class="cov8" title="1">if f, ok := hash[field].(float64); ok </span><span class="cov0" title="0">{
+                        <span class="cov8" title="1">if f, ok := hash[field].(float64); ok </span><span class="cov8" title="1">{
                                 fs := strconv.FormatFloat(f, 'f', -1, 64)
                                 res += fmt.Sprintf("$%d\r\n%s\r\n", len(fs), fs)
                                 continue</span>
                         }
-                        <span class="cov8" title="1">if d, ok := hash[field].(int); ok </span><span class="cov8" title="1">{
+                        <span class="cov0" title="0">if d, ok := hash[field].(int); ok </span><span class="cov0" title="0">{
                                 res += fmt.Sprintf(":%d\r\n", d)
                                 continue</span>
                         }
@@ -1507,7 +1509,660 @@ Return the string length of the values stored at the specified fields. 0 if the 
 }
 </pre>
 		
-		<pre class="file" id="file7" style="display: none">package ping
+		<pre class="file" id="file7" style="display: none">package list
+
+import (
+        "context"
+        "errors"
+        "fmt"
+        "github.com/echovault/echovault/src/utils"
+        "math"
+        "net"
+        "slices"
+        "strings"
+)
+
+func handleLLen(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
+        if len(cmd) != 2 </span><span class="cov8" title="1">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov8" title="1">key := cmd[1]
+
+        if !server.KeyExists(key) </span><span class="cov8" title="1">{
+                // If key does not exist, return 0
+                return []byte(":0\r\n\r\n"), nil
+        }</span>
+
+        <span class="cov8" title="1">_, err := server.KeyRLock(ctx, key)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">defer server.KeyRUnlock(key)
+
+        if list, ok := server.GetValue(key).([]interface{}); ok </span><span class="cov8" title="1">{
+                return []byte(fmt.Sprintf(":%d\r\n\r\n", len(list))), nil
+        }</span>
+
+        <span class="cov8" title="1">return nil, errors.New("LLEN command on non-list item")</span>
+}
+
+func handleLIndex(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
+        if len(cmd) != 3 </span><span class="cov8" title="1">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov8" title="1">key := cmd[1]
+        index, ok := utils.AdaptType(cmd[2]).(int)
+
+        if !ok </span><span class="cov8" title="1">{
+                return nil, errors.New("index must be an integer")
+        }</span>
+
+        <span class="cov8" title="1">if !server.KeyExists(key) </span><span class="cov8" title="1">{
+                return nil, errors.New("LINDEX command on non-list item")
+        }</span>
+
+        <span class="cov8" title="1">_, err := server.KeyRLock(ctx, key)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">list, ok := server.GetValue(key).([]interface{})
+        server.KeyRUnlock(key)
+
+        if !ok </span><span class="cov8" title="1">{
+                return nil, errors.New("LINDEX command on non-list item")
+        }</span>
+
+        <span class="cov8" title="1">if !(index &gt;= 0 &amp;&amp; index &lt; len(list)) </span><span class="cov8" title="1">{
+                return nil, errors.New("index must be within list range")
+        }</span>
+
+        <span class="cov8" title="1">return []byte(fmt.Sprintf("+%s\r\n\r\n", list[index])), nil</span>
+}
+
+func handleLRange(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
+        if len(cmd) != 4 </span><span class="cov8" title="1">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov8" title="1">key := cmd[1]
+        start, startOk := utils.AdaptType(cmd[2]).(int)
+        end, endOk := utils.AdaptType(cmd[3]).(int)
+
+        if !startOk || !endOk </span><span class="cov8" title="1">{
+                return nil, errors.New("start and end indices must be integers")
+        }</span>
+
+        <span class="cov8" title="1">if !server.KeyExists(key) </span><span class="cov8" title="1">{
+                return nil, errors.New("LRANGE command on non-list item")
+        }</span>
+
+        <span class="cov8" title="1">if _, err := server.KeyRLock(ctx, key); err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">defer server.KeyRUnlock(key)
+
+        list, ok := server.GetValue(key).([]interface{})
+        if !ok </span><span class="cov8" title="1">{
+                return nil, errors.New("LRANGE command on non-list item")
+        }</span>
+
+        // Make sure start is within range
+        <span class="cov8" title="1">if !(start &gt;= 0 &amp;&amp; start &lt; len(list)) </span><span class="cov8" title="1">{
+                return nil, errors.New("start index must be within list boundary")
+        }</span>
+
+        // Make sure end is within range, or is -1 otherwise
+        <span class="cov8" title="1">if !((end &gt;= 0 &amp;&amp; end &lt; len(list)) || end == -1) </span><span class="cov0" title="0">{
+                return nil, errors.New("end index must be within list range or -1")
+        }</span>
+
+        <span class="cov8" title="1">var bytes []byte
+
+        // If end is -1, read list from start to the end of the list
+        if end == -1 </span><span class="cov8" title="1">{
+                bytes = []byte("*" + fmt.Sprint(len(list)-int(start)) + "\r\n")
+                for i := int(start); i &lt; len(list); i++ </span><span class="cov8" title="1">{
+                        str := fmt.Sprintf("%v", list[i])
+                        bytes = append(bytes, []byte("$"+fmt.Sprint(len(str))+"\r\n"+str+"\r\n")...)
+                }</span>
+                <span class="cov8" title="1">bytes = append(bytes, []byte("\r\n")...)
+                return bytes, nil</span>
+        }
+
+        // Make sure start and end are not equal to each other
+        <span class="cov8" title="1">if start == end </span><span class="cov8" title="1">{
+                return nil, errors.New("start and end indices cannot be equal")
+        }</span>
+
+        // If end is not -1:
+        //        1) If end is larger than start, return slice from start -&gt; end
+        //        2) If end is smaller than start, return slice from end -&gt; start
+        <span class="cov8" title="1">bytes = []byte("*" + fmt.Sprint(int(math.Abs(float64(start-end)))+1) + "\r\n")
+
+        i := start
+        j := end + 1
+        if start &gt; end </span><span class="cov8" title="1">{
+                j = end - 1
+        }</span>
+
+        <span class="cov8" title="1">for i != j </span><span class="cov8" title="1">{
+                str := fmt.Sprintf("%v", list[i])
+                bytes = append(bytes, []byte("$"+fmt.Sprint(len(str))+"\r\n"+str+"\r\n")...)
+                if start &lt; end </span><span class="cov8" title="1">{
+                        i++
+                }</span> else<span class="cov8" title="1"> {
+                        i--
+                }</span>
+
+        }
+
+        <span class="cov8" title="1">bytes = append(bytes, []byte("\r\n")...)
+
+        return bytes, nil</span>
+}
+
+func handleLSet(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
+        if len(cmd) != 4 </span><span class="cov8" title="1">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov8" title="1">key := cmd[1]
+
+        index, ok := utils.AdaptType(cmd[2]).(int)
+        if !ok </span><span class="cov8" title="1">{
+                return nil, errors.New("index must be an integer")
+        }</span>
+
+        <span class="cov8" title="1">if !server.KeyExists(key) </span><span class="cov8" title="1">{
+                return nil, errors.New("LSET command on non-list item")
+        }</span>
+
+        <span class="cov8" title="1">_, err := server.KeyLock(ctx, key)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">defer server.KeyUnlock(key)
+
+        list, ok := server.GetValue(key).([]interface{})
+        if !ok </span><span class="cov8" title="1">{
+                return nil, errors.New("LSET command on non-list item")
+        }</span>
+
+        <span class="cov8" title="1">if !(index &gt;= 0 &amp;&amp; index &lt; len(list)) </span><span class="cov8" title="1">{
+                return nil, errors.New("index must be within list range")
+        }</span>
+
+        <span class="cov8" title="1">list[index] = utils.AdaptType(cmd[3])
+        server.SetValue(ctx, key, list)
+
+        return []byte(utils.OK_RESPONSE), nil</span>
+}
+
+func handleLTrim(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
+        if len(cmd) != 4 </span><span class="cov8" title="1">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov8" title="1">key := cmd[1]
+        start, startOk := utils.AdaptType(cmd[2]).(int)
+        end, endOk := utils.AdaptType(cmd[3]).(int)
+
+        if !startOk || !endOk </span><span class="cov8" title="1">{
+                return nil, errors.New("start and end indices must be integers")
+        }</span>
+
+        <span class="cov8" title="1">if end &lt; start &amp;&amp; end != -1 </span><span class="cov8" title="1">{
+                return nil, errors.New("end index must be greater than start index or -1")
+        }</span>
+
+        <span class="cov8" title="1">if !server.KeyExists(key) </span><span class="cov8" title="1">{
+                return nil, errors.New("LTRIM command on non-list item")
+        }</span>
+
+        <span class="cov8" title="1">if _, err := server.KeyLock(ctx, key); err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">defer server.KeyUnlock(key)
+
+        list, ok := server.GetValue(key).([]interface{})
+        if !ok </span><span class="cov8" title="1">{
+                return nil, errors.New("LTRIM command on non-list item")
+        }</span>
+
+        <span class="cov8" title="1">if !(start &gt;= 0 &amp;&amp; start &lt; len(list)) </span><span class="cov8" title="1">{
+                return nil, errors.New("start index must be within list boundary")
+        }</span>
+
+        <span class="cov8" title="1">if end == -1 || end &gt; len(list) </span><span class="cov8" title="1">{
+                server.SetValue(ctx, key, list[start:])
+                return []byte(utils.OK_RESPONSE), nil
+        }</span>
+
+        <span class="cov8" title="1">server.SetValue(ctx, key, list[start:end])
+        return []byte(utils.OK_RESPONSE), nil</span>
+}
+
+func handleLRem(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
+        if len(cmd) != 4 </span><span class="cov8" title="1">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov8" title="1">key := cmd[1]
+        value := cmd[3]
+
+        count, ok := utils.AdaptType(cmd[2]).(int)
+        if !ok </span><span class="cov8" title="1">{
+                return nil, errors.New("count must be an integer")
+        }</span>
+
+        <span class="cov8" title="1">absoluteCount := utils.AbsInt(count)
+
+        if !server.KeyExists(key) </span><span class="cov8" title="1">{
+                return nil, errors.New("LREM command on non-list item")
+        }</span>
+
+        <span class="cov8" title="1">_, err := server.KeyLock(ctx, key)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">defer server.KeyUnlock(key)
+
+        list, ok := server.GetValue(key).([]interface{})
+        if !ok </span><span class="cov8" title="1">{
+                return nil, errors.New("LREM command on non-list item")
+        }</span>
+
+        <span class="cov8" title="1">switch </span>{
+        default:<span class="cov0" title="0"></span>
+                // Count is zero, keep list the same
+        case count &gt; 0:<span class="cov8" title="1">
+                // Start from the head
+                for i := 0; i &lt; len(list); i++ </span><span class="cov8" title="1">{
+                        if absoluteCount == 0 </span><span class="cov8" title="1">{
+                                break</span>
+                        }
+                        <span class="cov8" title="1">if fmt.Sprintf("%v", list[i]) == value </span><span class="cov8" title="1">{
+                                list[i] = nil
+                                absoluteCount -= 1
+                        }</span>
+                }
+        case count &lt; 0:<span class="cov8" title="1">
+                // Start from the tail
+                for i := len(list) - 1; i &gt;= 0; i-- </span><span class="cov8" title="1">{
+                        if absoluteCount == 0 </span><span class="cov8" title="1">{
+                                break</span>
+                        }
+                        <span class="cov8" title="1">if fmt.Sprintf("%v", list[i]) == value </span><span class="cov8" title="1">{
+                                list[i] = nil
+                                absoluteCount -= 1
+                        }</span>
+                }
+        }
+
+        <span class="cov8" title="1">list = slices.DeleteFunc(list, func(elem interface{}) bool </span><span class="cov8" title="1">{
+                return elem == nil
+        }</span>)
+
+        <span class="cov8" title="1">server.SetValue(ctx, key, list)
+
+        return []byte(utils.OK_RESPONSE), nil</span>
+}
+
+func handleLMove(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
+        if len(cmd) != 5 </span><span class="cov8" title="1">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov8" title="1">source := cmd[1]
+        destination := cmd[2]
+        whereFrom := strings.ToLower(cmd[3])
+        whereTo := strings.ToLower(cmd[4])
+
+        if !slices.Contains([]string{"left", "right"}, whereFrom) || !slices.Contains([]string{"left", "right"}, whereTo) </span><span class="cov8" title="1">{
+                return nil, errors.New("wherefrom and whereto arguments must be either LEFT or RIGHT")
+        }</span>
+
+        <span class="cov8" title="1">if !server.KeyExists(source) || !server.KeyExists(destination) </span><span class="cov8" title="1">{
+                return nil, errors.New("both source and destination must be lists")
+        }</span>
+
+        <span class="cov8" title="1">_, err := server.KeyLock(ctx, source)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">defer server.KeyUnlock(source)
+
+        _, err = server.KeyLock(ctx, destination)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">defer server.KeyUnlock(destination)
+
+        sourceList, sourceOk := server.GetValue(source).([]interface{})
+        destinationList, destinationOk := server.GetValue(destination).([]interface{})
+
+        if !sourceOk || !destinationOk </span><span class="cov8" title="1">{
+                return nil, errors.New("both source and destination must be lists")
+        }</span>
+
+        <span class="cov8" title="1">switch whereFrom </span>{
+        case "left":<span class="cov8" title="1">
+                server.SetValue(ctx, source, append([]interface{}{}, sourceList[1:]...))
+                if whereTo == "left" </span><span class="cov8" title="1">{
+                        server.SetValue(ctx, destination, append(sourceList[0:1], destinationList...))
+                }</span> else<span class="cov8" title="1"> if whereTo == "right" </span><span class="cov8" title="1">{
+                        server.SetValue(ctx, destination, append(destinationList, sourceList[0]))
+                }</span>
+        case "right":<span class="cov8" title="1">
+                server.SetValue(ctx, source, append([]interface{}{}, sourceList[:len(sourceList)-1]...))
+                if whereTo == "left" </span><span class="cov8" title="1">{
+                        server.SetValue(ctx, destination, append(sourceList[len(sourceList)-1:], destinationList...))
+                }</span> else<span class="cov8" title="1"> if whereTo == "right" </span><span class="cov8" title="1">{
+                        server.SetValue(ctx, destination, append(destinationList, sourceList[len(sourceList)-1]))
+                }</span>
+        }
+
+        <span class="cov8" title="1">return []byte(utils.OK_RESPONSE), nil</span>
+}
+
+func handleLPush(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
+        if len(cmd) &lt; 3 </span><span class="cov8" title="1">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov8" title="1">var newElems []interface{}
+
+        for _, elem := range cmd[2:] </span><span class="cov8" title="1">{
+                newElems = append(newElems, utils.AdaptType(elem))
+        }</span>
+
+        <span class="cov8" title="1">key := cmd[1]
+
+        if !server.KeyExists(key) </span><span class="cov8" title="1">{
+                switch strings.ToLower(cmd[0]) </span>{
+                case "lpushx":<span class="cov8" title="1">
+                        return nil, errors.New("LPUSHX command on non-list item")</span>
+                default:<span class="cov8" title="1">
+                        // TODO: Retry CreateKeyAndLock until we obtain the key lock
+                        if _, err := server.CreateKeyAndLock(ctx, key); err != nil </span><span class="cov0" title="0">{
+                                return nil, err
+                        }</span>
+                        <span class="cov8" title="1">server.SetValue(ctx, key, []interface{}{})</span>
+                }
+        } else<span class="cov8" title="1"> {
+                _, err := server.KeyLock(ctx, key)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+        }
+        <span class="cov8" title="1">defer server.KeyUnlock(key)
+
+        currentList := server.GetValue(key)
+
+        l, ok := currentList.([]interface{})
+        if !ok </span><span class="cov0" title="0">{
+                return nil, errors.New("LPUSH command on non-list item")
+        }</span>
+
+        <span class="cov8" title="1">server.SetValue(ctx, key, append(newElems, l...))
+        return []byte(utils.OK_RESPONSE), nil</span>
+}
+
+func handleRPush(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
+        if len(cmd) &lt; 3 </span><span class="cov8" title="1">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov8" title="1">key := cmd[1]
+
+        var newElems []interface{}
+
+        for _, elem := range cmd[2:] </span><span class="cov8" title="1">{
+                newElems = append(newElems, utils.AdaptType(elem))
+        }</span>
+
+        <span class="cov8" title="1">if !server.KeyExists(key) </span><span class="cov8" title="1">{
+                switch strings.ToLower(cmd[0]) </span>{
+                case "rpushx":<span class="cov8" title="1">
+                        return nil, errors.New("RPUSHX command on non-list item")</span>
+                default:<span class="cov8" title="1">
+                        // TODO: Retry CreateKeyAndLock until we managed to obtain the key
+                        _, err := server.CreateKeyAndLock(ctx, key)
+                        if err != nil </span><span class="cov0" title="0">{
+                                return nil, err
+                        }</span>
+                        <span class="cov8" title="1">server.SetValue(ctx, key, []interface{}{})</span>
+                }
+        } else<span class="cov8" title="1"> {
+                _, err := server.KeyLock(ctx, key)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+        }
+        <span class="cov8" title="1">defer server.KeyUnlock(key)
+
+        currentList := server.GetValue(key)
+
+        l, ok := currentList.([]interface{})
+
+        if !ok </span><span class="cov0" title="0">{
+                return nil, errors.New("RPUSH command on non-list item")
+        }</span>
+
+        <span class="cov8" title="1">server.SetValue(ctx, key, append(l, newElems...))
+        return []byte(utils.OK_RESPONSE), nil</span>
+}
+
+func handlePop(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
+        if len(cmd) != 2 </span><span class="cov8" title="1">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov8" title="1">key := cmd[1]
+
+        if !server.KeyExists(key) </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("%s command on non-list item", strings.ToUpper(cmd[0]))
+        }</span>
+
+        <span class="cov8" title="1">_, err := server.KeyLock(ctx, key)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">defer server.KeyUnlock(key)
+
+        list, ok := server.GetValue(key).([]interface{})
+        if !ok </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("%s command on non-list item", strings.ToUpper(cmd[0]))
+        }</span>
+
+        <span class="cov8" title="1">switch strings.ToLower(cmd[0]) </span>{
+        default:<span class="cov8" title="1">
+                server.SetValue(ctx, key, list[1:])
+                return []byte(fmt.Sprintf("+%v\r\n\r\n", list[0])), nil</span>
+        case "rpop":<span class="cov8" title="1">
+                server.SetValue(ctx, key, list[:len(list)-1])
+                return []byte(fmt.Sprintf("+%v\r\n\r\n", list[len(list)-1])), nil</span>
+        }
+}
+
+func Commands() []utils.Command <span class="cov0" title="0">{
+        return []utils.Command{
+                {
+                        Command:     "lpush",
+                        Categories:  []string{utils.ListCategory, utils.WriteCategory, utils.FastCategory},
+                        Description: "(LPUSH key value1 [value2]) Prepends one or more values to the beginning of a list, creates the list if it does not exist.",
+                        Sync:        true,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) </span><span class="cov0" title="0">{
+                                if len(cmd) &lt; 3 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return []string{cmd[1]}, nil</span>
+                        },
+                        HandlerFunc: handleLPush,
+                },
+                {
+                        Command:     "lpushx",
+                        Categories:  []string{utils.ListCategory, utils.WriteCategory, utils.FastCategory},
+                        Description: "(LPUSHX key value) Prepends a value to the beginning of a list only if the list exists.",
+                        Sync:        true,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) != 3 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return []string{cmd[1]}, nil</span>
+                        },
+                        HandlerFunc: handleLPush,
+                },
+                {
+                        Command:     "lpop",
+                        Categories:  []string{utils.ListCategory, utils.WriteCategory, utils.FastCategory},
+                        Description: "(LPOP key) Removes and returns the first element of a list.",
+                        Sync:        true,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) != 2 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return []string{cmd[1]}, nil</span>
+                        },
+                        HandlerFunc: handlePop,
+                },
+                {
+                        Command:     "llen",
+                        Categories:  []string{utils.ListCategory, utils.ReadCategory, utils.FastCategory},
+                        Description: "(LLEN key) Return the length of a list.",
+                        Sync:        false,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) != 2 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return []string{cmd[1]}, nil</span>
+                        },
+                        HandlerFunc: handleLLen,
+                },
+                {
+                        Command:     "lrange",
+                        Categories:  []string{utils.ListCategory, utils.ReadCategory, utils.SlowCategory},
+                        Description: "(LRANGE key start end) Return a range of elements between the given indices.",
+                        Sync:        false,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) != 4 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return []string{cmd[1]}, nil</span>
+                        },
+                        HandlerFunc: handleLRange,
+                },
+                {
+                        Command:     "lindex",
+                        Categories:  []string{utils.ListCategory, utils.ReadCategory, utils.SlowCategory},
+                        Description: "(LINDEX key index) Gets list element by index.",
+                        Sync:        false,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) != 3 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return []string{cmd[1]}, nil</span>
+                        },
+                        HandlerFunc: handleLIndex,
+                },
+                {
+                        Command:     "lset",
+                        Categories:  []string{utils.ListCategory, utils.WriteCategory, utils.SlowCategory},
+                        Description: "(LSET key index value) Sets the value of an element in a list by its index.",
+                        Sync:        true,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) != 4 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return []string{cmd[1]}, nil</span>
+                        },
+                        HandlerFunc: handleLSet,
+                },
+                {
+                        Command:     "ltrim",
+                        Categories:  []string{utils.ListCategory, utils.WriteCategory, utils.SlowCategory},
+                        Description: "(LTRIM key start end) Trims a list to the specified range.",
+                        Sync:        true,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) != 4 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return []string{cmd[1]}, nil</span>
+                        },
+                        HandlerFunc: handleLTrim,
+                },
+                {
+                        Command:     "lrem",
+                        Categories:  []string{utils.ListCategory, utils.WriteCategory, utils.SlowCategory},
+                        Description: "(LREM key count value) Remove elements from list.",
+                        Sync:        true,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) != 4 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return []string{cmd[1]}, nil</span>
+                        },
+                        HandlerFunc: handleLRem,
+                },
+                {
+                        Command:     "lmove",
+                        Categories:  []string{utils.ListCategory, utils.WriteCategory, utils.SlowCategory},
+                        Description: "(LMOVE source destination &lt;LEFT | RIGHT&gt; &lt;LEFT | RIGHT&gt;) Move element from one list to the other specifying left/right for both lists.",
+                        Sync:        true,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) != 5 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return []string{cmd[1], cmd[2]}, nil</span>
+                        },
+                        HandlerFunc: handleLMove,
+                },
+                {
+                        Command:     "rpop",
+                        Categories:  []string{utils.ListCategory, utils.WriteCategory, utils.FastCategory},
+                        Description: "(RPOP key) Removes and gets the last element in a list.",
+                        Sync:        true,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) != 2 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return []string{cmd[1]}, nil</span>
+                        },
+                        HandlerFunc: handlePop,
+                },
+                {
+                        Command:     "rpush",
+                        Categories:  []string{utils.ListCategory, utils.WriteCategory, utils.FastCategory},
+                        Description: "(RPUSH key value [value2]) Appends one or multiple elements to the end of a list.",
+                        Sync:        true,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) &lt; 3 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return []string{cmd[1]}, nil</span>
+                        },
+                        HandlerFunc: handleRPush,
+                },
+                {
+                        Command:     "rpushx",
+                        Categories:  []string{utils.ListCategory, utils.WriteCategory, utils.FastCategory},
+                        Description: "(RPUSHX key value) Appends an element to the end of a list, only if the list exists.",
+                        Sync:        true,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) != 3 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return []string{cmd[1]}, nil</span>
+                        },
+                        HandlerFunc: handleRPush,
+                },
+        }
+}
+</pre>
+		
+		<pre class="file" id="file8" style="display: none">package ping
 
 import (
         "context"
@@ -1556,7 +2211,7 @@ func Commands() []utils.Command <span class="cov0" title="0">{
 }
 </pre>
 		
-		<pre class="file" id="file8" style="display: none">package str
+		<pre class="file" id="file9" style="display: none">package str
 
 import (
         "context"
@@ -1777,7 +2432,7 @@ func Commands() []utils.Command <span class="cov0" title="0">{
 }
 </pre>
 		
-		<pre class="file" id="file9" style="display: none">package raft
+		<pre class="file" id="file10" style="display: none">package raft
 
 import (
         "encoding/json"
@@ -1843,7 +2498,7 @@ func (s *Snapshot) Release() <span class="cov0" title="0">{
 }</span>
 </pre>
 		
-		<pre class="file" id="file10" style="display: none">package raft
+		<pre class="file" id="file11" style="display: none">package raft
 
 import (
         "context"
@@ -1964,7 +2619,7 @@ func (fsm *FSM) Restore(snapshot io.ReadCloser) error <span class="cov0" title="
 }
 </pre>
 		
-		<pre class="file" id="file11" style="display: none">package raft
+		<pre class="file" id="file12" style="display: none">package raft
 
 import (
         "context"
@@ -2166,7 +2821,7 @@ func (r *Raft) RaftShutdown(ctx context.Context) <span class="cov0" title="0">{
 }
 </pre>
 		
-		<pre class="file" id="file12" style="display: none">package aof
+		<pre class="file" id="file13" style="display: none">package aof
 
 import (
         "bufio"
@@ -2389,7 +3044,7 @@ func (engine *Engine) Restore(ctx context.Context) error <span class="cov0" titl
 }
 </pre>
 		
-		<pre class="file" id="file13" style="display: none">package server
+		<pre class="file" id="file14" style="display: none">package server
 
 import (
         "context"
@@ -2440,7 +3095,7 @@ func (server *Server) raftApply(ctx context.Context, cmd []string) ([]byte, erro
 }
 </pre>
 		
-		<pre class="file" id="file14" style="display: none">package server
+		<pre class="file" id="file15" style="display: none">package server
 
 import (
         "context"
@@ -2533,7 +3188,7 @@ func (server *Server) GetState() map[string]interface{} <span class="cov0" title
 }
 </pre>
 		
-		<pre class="file" id="file15" style="display: none">package server
+		<pre class="file" id="file16" style="display: none">package server
 
 import (
         "context"
@@ -2636,7 +3291,7 @@ func (server *Server) handleCommand(ctx context.Context, message []byte, conn *n
 }
 </pre>
 		
-		<pre class="file" id="file16" style="display: none">package server
+		<pre class="file" id="file17" style="display: none">package server
 
 import (
         "context"
@@ -2962,7 +3617,7 @@ func (server *Server) ShutDown(ctx context.Context) <span class="cov0" title="0"
 }
 </pre>
 		
-		<pre class="file" id="file17" style="display: none">package snapshot
+		<pre class="file" id="file18" style="display: none">package snapshot
 
 import (
         "context"
@@ -3249,7 +3904,7 @@ func (engine *Engine) resetChangeCount() <span class="cov0" title="0">{
 }</span>
 </pre>
 		
-		<pre class="file" id="file18" style="display: none">package utils
+		<pre class="file" id="file19" style="display: none">package utils
 
 import (
         "encoding/json"
@@ -3419,7 +4074,7 @@ It is a plain text value by default but you can provide a SHA256 hash by adding 
 }
 </pre>
 		
-		<pre class="file" id="file19" style="display: none">package utils
+		<pre class="file" id="file20" style="display: none">package utils
 
 import "sync"
 
@@ -3442,11 +4097,12 @@ func (server *MockServer) SetData(key string, value interface{}) <span class="co
 }</span>
 </pre>
 		
-		<pre class="file" id="file20" style="display: none">package utils
+		<pre class="file" id="file21" style="display: none">package utils
 
 import (
         "bytes"
         "io"
+        "log"
         "math/big"
         "net"
         "slices"
@@ -3553,9 +4209,13 @@ func GetIPAddress() (string, error) <span class="cov0" title="0">{
         if err != nil </span><span class="cov0" title="0">{
                 return "", err
         }</span>
-        <span class="cov0" title="0">defer conn.Close()
+        <span class="cov0" title="0">defer func() </span><span class="cov0" title="0">{
+                if err = conn.Close(); err != nil </span><span class="cov0" title="0">{
+                        log.Println(err)
+                }</span>
+        }()
 
-        localAddr := strings.Split(conn.LocalAddr().String(), ":")[0]
+        <span class="cov0" title="0">localAddr := strings.Split(conn.LocalAddr().String(), ":")[0]
 
         return localAddr, nil</span>
 }
