@@ -75,7 +75,7 @@
 				
 				<option value="file9">github.com/echovault/echovault/src/modules/set/commands.go (78.3%)</option>
 				
-				<option value="file10">github.com/echovault/echovault/src/modules/set/set.go (92.9%)</option>
+				<option value="file10">github.com/echovault/echovault/src/modules/set/set.go (96.5%)</option>
 				
 				<option value="file11">github.com/echovault/echovault/src/modules/sorted_set/commands.go (0.0%)</option>
 				
@@ -3282,9 +3282,9 @@ func (set *Set) GetRandom(count int) []string <span class="cov8" title="1">{
 
         var n int
 
-        if count &lt; 0 </span><span class="cov0" title="0">{
+        if count &lt; 0 </span><span class="cov8" title="1">{
                 // If count is negative, allow repeat elements
-                for i := 0; i &lt; utils.AbsInt(count); i++ </span><span class="cov0" title="0">{
+                for i := 0; i &lt; utils.AbsInt(count); i++ </span><span class="cov8" title="1">{
                         n = rand.Intn(len(keys))
                         res = append(res, keys[n])
                 }</span>
