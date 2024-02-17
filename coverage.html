@@ -73,31 +73,41 @@
 				
 				<option value="file8">github.com/echovault/echovault/src/modules/ping/commands.go (50.0%)</option>
 				
-				<option value="file9">github.com/echovault/echovault/src/modules/string/commands.go (79.2%)</option>
+				<option value="file9">github.com/echovault/echovault/src/modules/set/commands.go (78.3%)</option>
 				
-				<option value="file10">github.com/echovault/echovault/src/raft/fms_snapshot.go (0.0%)</option>
+				<option value="file10">github.com/echovault/echovault/src/modules/set/set.go (92.9%)</option>
 				
-				<option value="file11">github.com/echovault/echovault/src/raft/fsm.go (0.0%)</option>
+				<option value="file11">github.com/echovault/echovault/src/modules/sorted_set/commands.go (0.0%)</option>
 				
-				<option value="file12">github.com/echovault/echovault/src/raft/raft.go (0.0%)</option>
+				<option value="file12">github.com/echovault/echovault/src/modules/sorted_set/sorted_set.go (0.0%)</option>
 				
-				<option value="file13">github.com/echovault/echovault/src/server/aof/aof.go (1.1%)</option>
+				<option value="file13">github.com/echovault/echovault/src/modules/sorted_set/utils.go (0.0%)</option>
 				
-				<option value="file14">github.com/echovault/echovault/src/server/cluster.go (6.2%)</option>
+				<option value="file14">github.com/echovault/echovault/src/modules/string/commands.go (79.2%)</option>
 				
-				<option value="file15">github.com/echovault/echovault/src/server/keyspace.go (67.5%)</option>
+				<option value="file15">github.com/echovault/echovault/src/raft/fms_snapshot.go (0.0%)</option>
 				
-				<option value="file16">github.com/echovault/echovault/src/server/modules.go (0.0%)</option>
+				<option value="file16">github.com/echovault/echovault/src/raft/fsm.go (0.0%)</option>
 				
-				<option value="file17">github.com/echovault/echovault/src/server/server.go (4.7%)</option>
+				<option value="file17">github.com/echovault/echovault/src/raft/raft.go (0.0%)</option>
 				
-				<option value="file18">github.com/echovault/echovault/src/server/snapshot/snapshot.go (1.6%)</option>
+				<option value="file18">github.com/echovault/echovault/src/server/aof/aof.go (1.1%)</option>
 				
-				<option value="file19">github.com/echovault/echovault/src/utils/config.go (0.0%)</option>
+				<option value="file19">github.com/echovault/echovault/src/server/cluster.go (6.2%)</option>
 				
-				<option value="file20">github.com/echovault/echovault/src/utils/mock.go (0.0%)</option>
+				<option value="file20">github.com/echovault/echovault/src/server/keyspace.go (67.5%)</option>
 				
-				<option value="file21">github.com/echovault/echovault/src/utils/utils.go (16.7%)</option>
+				<option value="file21">github.com/echovault/echovault/src/server/modules.go (0.0%)</option>
+				
+				<option value="file22">github.com/echovault/echovault/src/server/server.go (4.7%)</option>
+				
+				<option value="file23">github.com/echovault/echovault/src/server/snapshot/snapshot.go (1.6%)</option>
+				
+				<option value="file24">github.com/echovault/echovault/src/utils/config.go (0.0%)</option>
+				
+				<option value="file25">github.com/echovault/echovault/src/utils/mock.go (0.0%)</option>
+				
+				<option value="file26">github.com/echovault/echovault/src/utils/utils.go (22.7%)</option>
 				
 				</select>
 			</div>
@@ -1070,12 +1080,12 @@ func handleHRANDFIELD(ctx context.Context, cmd []string, server utils.Server, co
                                 res += fmt.Sprintf("$%d\r\n%s\r\n", len(s), s)
                                 continue</span>
                         }
-                        <span class="cov8" title="1">if f, ok := hash[field].(float64); ok </span><span class="cov8" title="1">{
+                        <span class="cov8" title="1">if f, ok := hash[field].(float64); ok </span><span class="cov0" title="0">{
                                 fs := strconv.FormatFloat(f, 'f', -1, 64)
                                 res += fmt.Sprintf("$%d\r\n%s\r\n", len(fs), fs)
                                 continue</span>
                         }
-                        <span class="cov0" title="0">if d, ok := hash[field].(int); ok </span><span class="cov0" title="0">{
+                        <span class="cov8" title="1">if d, ok := hash[field].(int); ok </span><span class="cov8" title="1">{
                                 res += fmt.Sprintf(":%d\r\n", d)
                                 continue</span>
                         }
@@ -2211,7 +2221,3672 @@ func Commands() []utils.Command <span class="cov0" title="0">{
 }
 </pre>
 		
-		<pre class="file" id="file9" style="display: none">package str
+		<pre class="file" id="file9" style="display: none">package set
+
+import (
+        "context"
+        "errors"
+        "fmt"
+        "github.com/echovault/echovault/src/utils"
+        "net"
+        "slices"
+        "strings"
+)
+
+func handleSADD(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
+        if len(cmd) &lt; 3 </span><span class="cov8" title="1">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov8" title="1">key := cmd[1]
+
+        var set *Set
+
+        if !server.KeyExists(key) </span><span class="cov8" title="1">{
+                set = NewSet(cmd[2:])
+                if ok, err := server.CreateKeyAndLock(ctx, key); !ok &amp;&amp; err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                <span class="cov8" title="1">server.SetValue(ctx, key, set)
+                server.KeyUnlock(key)
+                return []byte(fmt.Sprintf(":%d\r\n\r\n", len(cmd[2:]))), nil</span>
+        }
+
+        <span class="cov8" title="1">_, err := server.KeyLock(ctx, key)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">defer server.KeyUnlock(key)
+
+        set, ok := server.GetValue(key).(*Set)
+        if !ok </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("value at key %s is not a set", key)
+        }</span>
+
+        <span class="cov8" title="1">count := set.Add(cmd[2:])
+
+        return []byte(fmt.Sprintf(":%d\r\n\r\n", count)), nil</span>
+}
+
+func handleSCARD(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
+        if len(cmd) != 2 </span><span class="cov8" title="1">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov8" title="1">key := cmd[1]
+
+        if !server.KeyExists(key) </span><span class="cov8" title="1">{
+                return []byte(fmt.Sprintf(":0\r\n\r\n")), nil
+        }</span>
+
+        <span class="cov8" title="1">if _, err := server.KeyRLock(ctx, key); err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">defer server.KeyRUnlock(key)
+
+        set, ok := server.GetValue(key).(*Set)
+        if !ok </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("value at key %s is not a set", key)
+        }</span>
+
+        <span class="cov8" title="1">cardinality := set.Cardinality()
+
+        return []byte(fmt.Sprintf(":%d\r\n\r\n", cardinality)), nil</span>
+}
+
+func handleSDIFF(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
+        if len(cmd) &lt; 2 </span><span class="cov8" title="1">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        // Extract base set first
+        <span class="cov8" title="1">if !server.KeyExists(cmd[1]) </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("key for base set \"%s\" does not exist", cmd[1])
+        }</span>
+        <span class="cov8" title="1">if _, err := server.KeyRLock(ctx, cmd[1]); err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">defer server.KeyRUnlock(cmd[1])
+        baseSet, ok := server.GetValue(cmd[1]).(*Set)
+        if !ok </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("value at key %s is not a set", cmd[1])
+        }</span>
+
+        <span class="cov8" title="1">locks := make(map[string]bool)
+        defer func() </span><span class="cov8" title="1">{
+                for key, locked := range locks </span><span class="cov8" title="1">{
+                        if locked </span><span class="cov8" title="1">{
+                                server.KeyRUnlock(key)
+                        }</span>
+                }
+        }()
+
+        <span class="cov8" title="1">for _, key := range cmd[2:] </span><span class="cov8" title="1">{
+                if !server.KeyExists(key) </span><span class="cov0" title="0">{
+                        continue</span>
+                }
+                <span class="cov8" title="1">_, err := server.KeyRLock(ctx, key)
+                if err != nil </span><span class="cov0" title="0">{
+                        continue</span>
+                }
+                <span class="cov8" title="1">locks[key] = true</span>
+        }
+
+        <span class="cov8" title="1">var sets []*Set
+        for _, key := range cmd[2:] </span><span class="cov8" title="1">{
+                set, ok := server.GetValue(key).(*Set)
+                if !ok </span><span class="cov8" title="1">{
+                        continue</span>
+                }
+                <span class="cov8" title="1">sets = append(sets, set)</span>
+        }
+
+        <span class="cov8" title="1">diff := baseSet.Subtract(sets)
+        elems := diff.GetAll()
+
+        res := fmt.Sprintf("*%d", len(elems))
+        for i, e := range elems </span><span class="cov8" title="1">{
+                res = fmt.Sprintf("%s\r\n$%d\r\n%s", res, len(e), e)
+                if i == len(elems)-1 </span><span class="cov8" title="1">{
+                        res += "\r\n\r\n"
+                }</span>
+        }
+
+        <span class="cov8" title="1">return []byte(res), nil</span>
+}
+
+func handleSDIFFSTORE(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
+        if len(cmd) &lt; 3 </span><span class="cov8" title="1">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov8" title="1">destination := cmd[1]
+
+        // Extract base set first
+        if !server.KeyExists(cmd[2]) </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("key for base set \"%s\" does not exist", cmd[2])
+        }</span>
+        <span class="cov8" title="1">if _, err := server.KeyRLock(ctx, cmd[2]); err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">defer server.KeyRUnlock(cmd[2])
+        baseSet, ok := server.GetValue(cmd[2]).(*Set)
+        if !ok </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("value at key %s is not a set", cmd[2])
+        }</span>
+
+        <span class="cov8" title="1">locks := make(map[string]bool)
+        defer func() </span><span class="cov8" title="1">{
+                for key, locked := range locks </span><span class="cov8" title="1">{
+                        if locked </span><span class="cov8" title="1">{
+                                server.KeyRUnlock(key)
+                        }</span>
+                }
+        }()
+
+        <span class="cov8" title="1">for _, key := range cmd[3:] </span><span class="cov8" title="1">{
+                if !server.KeyExists(key) </span><span class="cov0" title="0">{
+                        continue</span>
+                }
+                <span class="cov8" title="1">_, err := server.KeyRLock(ctx, key)
+                if err != nil </span><span class="cov0" title="0">{
+                        continue</span>
+                }
+                <span class="cov8" title="1">locks[key] = true</span>
+        }
+
+        <span class="cov8" title="1">var sets []*Set
+        for _, key := range cmd[3:] </span><span class="cov8" title="1">{
+                set, ok := server.GetValue(key).(*Set)
+                if !ok </span><span class="cov8" title="1">{
+                        continue</span>
+                }
+                <span class="cov8" title="1">sets = append(sets, set)</span>
+        }
+
+        <span class="cov8" title="1">diff := baseSet.Subtract(sets)
+        elems := diff.GetAll()
+
+        res := fmt.Sprintf(":%d\r\n\r\n", len(elems))
+
+        if server.KeyExists(destination) </span><span class="cov0" title="0">{
+                if _, err := server.KeyLock(ctx, destination); err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                <span class="cov0" title="0">server.SetValue(ctx, destination, diff)
+                server.KeyUnlock(destination)
+                return []byte(res), nil</span>
+        }
+
+        <span class="cov8" title="1">if _, err := server.CreateKeyAndLock(ctx, destination); err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">server.SetValue(ctx, destination, diff)
+        server.KeyUnlock(destination)
+
+        return []byte(res), nil</span>
+}
+
+func handleSINTER(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
+        if len(cmd) &lt; 2 </span><span class="cov8" title="1">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov8" title="1">locks := make(map[string]bool)
+        defer func() </span><span class="cov8" title="1">{
+                for key, locked := range locks </span><span class="cov8" title="1">{
+                        if locked </span><span class="cov8" title="1">{
+                                server.KeyRUnlock(key)
+                        }</span>
+                }
+        }()
+
+        <span class="cov8" title="1">for _, key := range cmd[1:] </span><span class="cov8" title="1">{
+                if !server.KeyExists(key) </span><span class="cov8" title="1">{
+                        // If key does not exist, then there is no intersection
+                        return []byte("*0\r\n\r\n"), nil
+                }</span>
+                <span class="cov8" title="1">_, err := server.KeyRLock(ctx, key)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                <span class="cov8" title="1">locks[key] = true</span>
+        }
+
+        <span class="cov8" title="1">var sets []*Set
+
+        for key, _ := range locks </span><span class="cov8" title="1">{
+                set, ok := server.GetValue(key).(*Set)
+                if !ok </span><span class="cov8" title="1">{
+                        // If the value at the key is not a set, return error
+                        return nil, fmt.Errorf("value at key %s is not a set", key)
+                }</span>
+                <span class="cov8" title="1">sets = append(sets, set)</span>
+        }
+
+        <span class="cov8" title="1">if len(sets) &lt;= 0 </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("not enough sets in the keys provided")
+        }</span>
+
+        <span class="cov8" title="1">intersect, _ := Intersection(0, sets...)
+        elems := intersect.GetAll()
+
+        res := fmt.Sprintf("*%d", len(elems))
+        for i, e := range elems </span><span class="cov8" title="1">{
+                res = fmt.Sprintf("%s\r\n$%d\r\n%s", res, len(e), e)
+                if i == len(elems)-1 </span><span class="cov8" title="1">{
+                        res += "\r\n\r\n"
+                }</span>
+        }
+
+        <span class="cov8" title="1">return []byte(res), nil</span>
+}
+
+func handleSINTERCARD(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
+        if len(cmd) &lt; 2 </span><span class="cov8" title="1">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        // Extract the limit from the command
+        <span class="cov8" title="1">var limit int
+        limitIdx := slices.IndexFunc(cmd, func(s string) bool </span><span class="cov8" title="1">{
+                return strings.EqualFold(s, "limit")
+        }</span>)
+        <span class="cov8" title="1">if limitIdx &gt;= 0 &amp;&amp; limitIdx &lt; 2 </span><span class="cov0" title="0">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+        <span class="cov8" title="1">if limitIdx != -1 </span><span class="cov8" title="1">{
+                limitIdx += 1
+                if limitIdx &gt;= len(cmd) </span><span class="cov0" title="0">{
+                        return nil, errors.New("provide limit after LIMIT keyword")
+                }</span>
+
+                <span class="cov8" title="1">if l, ok := utils.AdaptType(cmd[limitIdx]).(int); !ok </span><span class="cov0" title="0">{
+                        return nil, errors.New("limit must be an integer")
+                }</span> else<span class="cov8" title="1"> {
+                        limit = l
+                }</span>
+        }
+
+        <span class="cov8" title="1">locks := make(map[string]bool)
+        defer func() </span><span class="cov8" title="1">{
+                for key, locked := range locks </span><span class="cov8" title="1">{
+                        if locked </span><span class="cov8" title="1">{
+                                server.KeyRUnlock(key)
+                        }</span>
+                }
+        }()
+
+        <span class="cov8" title="1">var keySlice []string
+        if limitIdx == -1 </span><span class="cov8" title="1">{
+                keySlice = cmd[1:]
+        }</span> else<span class="cov8" title="1"> {
+                keySlice = cmd[1 : limitIdx-1]
+        }</span>
+
+        <span class="cov8" title="1">for _, key := range keySlice </span><span class="cov8" title="1">{
+                if !server.KeyExists(key) </span><span class="cov8" title="1">{
+                        // If key does not exist, then there is no intersection
+                        return []byte(":0\r\n\r\n"), nil
+                }</span>
+                <span class="cov8" title="1">_, err := server.KeyRLock(ctx, key)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                <span class="cov8" title="1">locks[key] = true</span>
+        }
+
+        <span class="cov8" title="1">var sets []*Set
+
+        for key, _ := range locks </span><span class="cov8" title="1">{
+                set, ok := server.GetValue(key).(*Set)
+                if !ok </span><span class="cov8" title="1">{
+                        // If the value at the key is not a set, return error
+                        return nil, fmt.Errorf("value at key %s is not a set", key)
+                }</span>
+                <span class="cov8" title="1">sets = append(sets, set)</span>
+        }
+
+        <span class="cov8" title="1">if len(sets) &lt;= 0 </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("not enough sets in the keys provided")
+        }</span>
+
+        <span class="cov8" title="1">intersect, _ := Intersection(limit, sets...)
+
+        return []byte(fmt.Sprintf(":%d\r\n\r\n", intersect.Cardinality())), nil</span>
+}
+
+func handleSINTERSTORE(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
+        if len(cmd) &lt; 3 </span><span class="cov8" title="1">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov8" title="1">locks := make(map[string]bool)
+        defer func() </span><span class="cov8" title="1">{
+                for key, locked := range locks </span><span class="cov8" title="1">{
+                        if locked </span><span class="cov8" title="1">{
+                                server.KeyRUnlock(key)
+                        }</span>
+                }
+        }()
+
+        <span class="cov8" title="1">for _, key := range cmd[2:] </span><span class="cov8" title="1">{
+                if !server.KeyExists(key) </span><span class="cov8" title="1">{
+                        // If key does not exist, then there is no intersection
+                        return []byte(":0\r\n\r\n"), nil
+                }</span>
+                <span class="cov8" title="1">_, err := server.KeyRLock(ctx, key)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                <span class="cov8" title="1">locks[key] = true</span>
+        }
+
+        <span class="cov8" title="1">var sets []*Set
+
+        for key, _ := range locks </span><span class="cov8" title="1">{
+                set, ok := server.GetValue(key).(*Set)
+                if !ok </span><span class="cov8" title="1">{
+                        // If the value at the key is not a set, return error
+                        return nil, fmt.Errorf("value at key %s is not a set", key)
+                }</span>
+                <span class="cov8" title="1">sets = append(sets, set)</span>
+        }
+
+        <span class="cov8" title="1">intersect, _ := Intersection(0, sets...)
+        destination := cmd[1]
+
+        if server.KeyExists(destination) </span><span class="cov0" title="0">{
+                if _, err := server.KeyLock(ctx, destination); err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+        } else<span class="cov8" title="1"> {
+                if _, err := server.CreateKeyAndLock(ctx, destination); err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+        }
+
+        <span class="cov8" title="1">server.SetValue(ctx, destination, intersect)
+        server.KeyUnlock(destination)
+
+        return []byte(fmt.Sprintf(":%d\r\n\r\n", intersect.Cardinality())), nil</span>
+}
+
+func handleSISMEMBER(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
+        if len(cmd) != 3 </span><span class="cov8" title="1">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov8" title="1">key := cmd[1]
+
+        if !server.KeyExists(key) </span><span class="cov0" title="0">{
+                return []byte(":0\r\n\r\n"), nil
+        }</span>
+
+        <span class="cov8" title="1">_, err := server.KeyRLock(ctx, key)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">defer server.KeyRUnlock(key)
+
+        set, ok := server.GetValue(key).(*Set)
+        if !ok </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("value at key %s is not a set", key)
+        }</span>
+
+        <span class="cov8" title="1">if !set.Contains(cmd[2]) </span><span class="cov8" title="1">{
+                return []byte(":0\r\n\r\n"), nil
+        }</span>
+
+        <span class="cov8" title="1">return []byte(":1\r\n\r\n"), nil</span>
+}
+
+func handleSMEMBERS(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
+        if len(cmd) != 2 </span><span class="cov8" title="1">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov8" title="1">key := cmd[1]
+
+        if !server.KeyExists(key) </span><span class="cov8" title="1">{
+                return []byte("*0\r\n\r\n"), nil
+        }</span>
+
+        <span class="cov8" title="1">_, err := server.KeyRLock(ctx, key)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">defer server.KeyRUnlock(key)
+
+        set, ok := server.GetValue(key).(*Set)
+        if !ok </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("value at key %s is not a set", key)
+        }</span>
+
+        <span class="cov8" title="1">elems := set.GetAll()
+
+        res := fmt.Sprintf("*%d", len(elems))
+        for i, e := range elems </span><span class="cov8" title="1">{
+                res = fmt.Sprintf("%s\r\n$%d\r\n%s", res, len(e), e)
+                if i == len(elems)-1 </span><span class="cov8" title="1">{
+                        res += "\r\n\r\n"
+                }</span>
+        }
+
+        <span class="cov8" title="1">return []byte(res), nil</span>
+}
+
+func handleSMISMEMBER(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
+        if len(cmd) &lt; 3 </span><span class="cov8" title="1">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov8" title="1">key := cmd[1]
+        members := cmd[2:]
+
+        if !server.KeyExists(key) </span><span class="cov8" title="1">{
+                res := fmt.Sprintf("*%d", len(members))
+                for i, _ := range members </span><span class="cov8" title="1">{
+                        res = fmt.Sprintf("%s\r\n:0", res)
+                        if i == len(members)-1 </span><span class="cov8" title="1">{
+                                res += "\r\n\r\n"
+                        }</span>
+                }
+                <span class="cov8" title="1">return []byte(res), nil</span>
+        }
+
+        <span class="cov8" title="1">_, err := server.KeyRLock(ctx, key)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">defer server.KeyRUnlock(key)
+
+        set, ok := server.GetValue(key).(*Set)
+        if !ok </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("value at key %s is not a set", key)
+        }</span>
+
+        <span class="cov8" title="1">res := fmt.Sprintf("*%d", len(members))
+        for i := 0; i &lt; len(members); i++ </span><span class="cov8" title="1">{
+                if set.Contains(members[i]) </span><span class="cov8" title="1">{
+                        res += "\r\n:1"
+                }</span> else<span class="cov8" title="1"> {
+                        res += "\r\n:0"
+                }</span>
+        }
+        <span class="cov8" title="1">res += "\r\n\r\n"
+
+        return []byte(res), nil</span>
+}
+
+func handleSMOVE(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
+        if len(cmd) != 4 </span><span class="cov8" title="1">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov8" title="1">source := cmd[1]
+        destination := cmd[2]
+        member := cmd[3]
+
+        if !server.KeyExists(source) </span><span class="cov0" title="0">{
+                return []byte(":0\r\n\r\n"), nil
+        }</span>
+
+        <span class="cov8" title="1">_, err := server.KeyLock(ctx, source)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">defer server.KeyUnlock(source)
+
+        sourceSet, ok := server.GetValue(source).(*Set)
+        if !ok </span><span class="cov8" title="1">{
+                return nil, errors.New("source is not a set")
+        }</span>
+
+        <span class="cov8" title="1">var destinationSet *Set
+
+        if !server.KeyExists(destination) </span><span class="cov0" title="0">{
+                // Destination key does not exist
+                _, err := server.CreateKeyAndLock(ctx, destination)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                <span class="cov0" title="0">defer server.KeyUnlock(destination)
+                destinationSet = NewSet([]string{})
+                server.SetValue(ctx, destination, destinationSet)</span>
+        } else<span class="cov8" title="1"> {
+                // Destination key exists
+                _, err := server.KeyLock(ctx, destination)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                <span class="cov8" title="1">defer server.KeyUnlock(destination)
+                ds, ok := server.GetValue(destination).(*Set)
+                if !ok </span><span class="cov8" title="1">{
+                        return nil, errors.New("destination is not a set")
+                }</span>
+                <span class="cov8" title="1">destinationSet = ds</span>
+        }
+
+        <span class="cov8" title="1">res := sourceSet.Move(destinationSet, member)
+
+        return []byte(fmt.Sprintf(":%d\r\n\r\n", res)), nil</span>
+}
+
+func handleSPOP(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
+        if len(cmd) &lt; 2 || len(cmd) &gt; 3 </span><span class="cov8" title="1">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov8" title="1">key := cmd[1]
+        count := 1
+
+        if len(cmd) == 3 </span><span class="cov8" title="1">{
+                c, ok := utils.AdaptType(cmd[2]).(int)
+                if !ok </span><span class="cov8" title="1">{
+                        return nil, errors.New("count must be an integer")
+                }</span>
+                <span class="cov8" title="1">count = c</span>
+        }
+
+        <span class="cov8" title="1">if !server.KeyExists(key) </span><span class="cov0" title="0">{
+                return []byte("*-1\r\n\r\n"), nil
+        }</span>
+
+        <span class="cov8" title="1">_, err := server.KeyLock(ctx, key)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">defer server.KeyUnlock(key)
+
+        set, ok := server.GetValue(key).(*Set)
+        if !ok </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("value at %s is not a set", key)
+        }</span>
+
+        <span class="cov8" title="1">members := set.Pop(count)
+
+        res := fmt.Sprintf("*%d", len(members))
+        for i, m := range members </span><span class="cov8" title="1">{
+                res = fmt.Sprintf("%s\r\n$%d\r\n%s", res, len(m), m)
+                if i == len(members)-1 </span><span class="cov8" title="1">{
+                        res += "\r\n\r\n"
+                }</span>
+        }
+
+        <span class="cov8" title="1">return []byte(res), nil</span>
+}
+
+func handleSRANDMEMBER(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
+        if len(cmd) &lt; 2 || len(cmd) &gt; 3 </span><span class="cov8" title="1">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov8" title="1">key := cmd[1]
+        count := 1
+
+        if len(cmd) == 3 </span><span class="cov8" title="1">{
+                c, ok := utils.AdaptType(cmd[2]).(int)
+                if !ok </span><span class="cov8" title="1">{
+                        return nil, errors.New("count must be an integer")
+                }</span>
+                <span class="cov8" title="1">count = c</span>
+        }
+
+        <span class="cov8" title="1">if !server.KeyExists(key) </span><span class="cov0" title="0">{
+                return []byte("*-1\r\n\r\n"), nil
+        }</span>
+
+        <span class="cov8" title="1">_, err := server.KeyLock(ctx, key)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">defer server.KeyUnlock(key)
+
+        set, ok := server.GetValue(key).(*Set)
+        if !ok </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("value at %s is not a set", key)
+        }</span>
+
+        <span class="cov8" title="1">members := set.GetRandom(count)
+
+        res := fmt.Sprintf("*%d", len(members))
+        for i, m := range members </span><span class="cov8" title="1">{
+                res = fmt.Sprintf("%s\r\n$%d\r\n%s", res, len(m), m)
+                if i == len(members)-1 </span><span class="cov8" title="1">{
+                        res += "\r\n\r\n"
+                }</span>
+        }
+
+        <span class="cov8" title="1">return []byte(res), nil</span>
+}
+
+func handleSREM(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
+        if len(cmd) &lt; 3 </span><span class="cov8" title="1">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov8" title="1">key := cmd[1]
+        members := cmd[2:]
+
+        if !server.KeyExists(key) </span><span class="cov0" title="0">{
+                return []byte(":0\r\n\r\n"), nil
+        }</span>
+
+        <span class="cov8" title="1">_, err := server.KeyLock(ctx, key)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">defer server.KeyUnlock(key)
+
+        set, ok := server.GetValue(key).(*Set)
+        if !ok </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("value at key %s is not a set", key)
+        }</span>
+
+        <span class="cov8" title="1">count := set.Remove(members)
+
+        return []byte(fmt.Sprintf(":%d\r\n\r\n", count)), nil</span>
+}
+
+func handleSUNION(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
+        if len(cmd) &lt; 2 </span><span class="cov8" title="1">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov8" title="1">locks := make(map[string]bool)
+        defer func() </span><span class="cov8" title="1">{
+                for key, locked := range locks </span><span class="cov8" title="1">{
+                        if locked </span><span class="cov8" title="1">{
+                                server.KeyRUnlock(key)
+                        }</span>
+                }
+        }()
+
+        <span class="cov8" title="1">for _, key := range cmd[1:] </span><span class="cov8" title="1">{
+                if !server.KeyExists(key) </span><span class="cov0" title="0">{
+                        continue</span>
+                }
+                <span class="cov8" title="1">_, err := server.KeyRLock(ctx, key)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                <span class="cov8" title="1">locks[key] = true</span>
+        }
+
+        <span class="cov8" title="1">var sets []*Set
+
+        for key, locked := range locks </span><span class="cov8" title="1">{
+                if !locked </span><span class="cov0" title="0">{
+                        continue</span>
+                }
+                <span class="cov8" title="1">set, ok := server.GetValue(key).(*Set)
+                if !ok </span><span class="cov8" title="1">{
+                        return nil, fmt.Errorf("value at key %s is not a set", key)
+                }</span>
+                <span class="cov8" title="1">sets = append(sets, set)</span>
+        }
+
+        <span class="cov8" title="1">union := Union(sets...)
+
+        res := fmt.Sprintf("*%d", union.Cardinality())
+        for i, e := range union.GetAll() </span><span class="cov8" title="1">{
+                res = fmt.Sprintf("%s\r\n$%d\r\n%s", res, len(e), e)
+                if i == len(union.GetAll())-1 </span><span class="cov8" title="1">{
+                        res += "\r\n\r\n"
+                }</span>
+        }
+
+        <span class="cov8" title="1">return []byte(res), nil</span>
+}
+
+func handleSUNIONSTORE(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
+        if len(cmd) &lt; 3 </span><span class="cov8" title="1">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov8" title="1">locks := make(map[string]bool)
+        defer func() </span><span class="cov8" title="1">{
+                for key, locked := range locks </span><span class="cov8" title="1">{
+                        if locked </span><span class="cov8" title="1">{
+                                server.KeyRUnlock(key)
+                        }</span>
+                }
+        }()
+
+        <span class="cov8" title="1">for _, key := range cmd[2:] </span><span class="cov8" title="1">{
+                if !server.KeyExists(key) </span><span class="cov0" title="0">{
+                        continue</span>
+                }
+                <span class="cov8" title="1">_, err := server.KeyRLock(ctx, key)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                <span class="cov8" title="1">locks[key] = true</span>
+        }
+
+        <span class="cov8" title="1">var sets []*Set
+
+        for key, locked := range locks </span><span class="cov8" title="1">{
+                if !locked </span><span class="cov0" title="0">{
+                        continue</span>
+                }
+                <span class="cov8" title="1">set, ok := server.GetValue(key).(*Set)
+                if !ok </span><span class="cov8" title="1">{
+                        return nil, fmt.Errorf("value at key %s is not a set", key)
+                }</span>
+                <span class="cov8" title="1">sets = append(sets, set)</span>
+        }
+
+        <span class="cov8" title="1">union := Union(sets...)
+
+        destination := cmd[1]
+
+        if server.KeyExists(destination) </span><span class="cov0" title="0">{
+                _, err := server.KeyLock(ctx, destination)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+        } else<span class="cov8" title="1"> {
+                _, err := server.CreateKeyAndLock(ctx, destination)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+        }
+        <span class="cov8" title="1">defer server.KeyUnlock(destination)
+
+        server.SetValue(ctx, destination, union)
+        return []byte(fmt.Sprintf(":%d\r\n\r\n", union.Cardinality())), nil</span>
+}
+
+func Commands() []utils.Command <span class="cov0" title="0">{
+        return []utils.Command{
+                {
+                        Command:     "sadd",
+                        Categories:  []string{utils.SetCategory, utils.WriteCategory, utils.FastCategory},
+                        Description: "(SADD key member [member...]) Add one or more members to the set. If the set does not exist, it's created.",
+                        Sync:        true,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) </span><span class="cov0" title="0">{
+                                if len(cmd) &lt; 3 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return []string{cmd[1]}, nil</span>
+                        },
+                        HandlerFunc: handleSADD,
+                },
+                {
+                        Command:     "scard",
+                        Categories:  []string{utils.SetCategory, utils.WriteCategory, utils.FastCategory},
+                        Description: "(SCARD key) Returns the cardinality of the set.",
+                        Sync:        false,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) != 2 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return []string{cmd[1]}, nil</span>
+                        },
+                        HandlerFunc: handleSCARD,
+                },
+                {
+                        Command:    "sdiff",
+                        Categories: []string{utils.SetCategory, utils.ReadCategory, utils.SlowCategory},
+                        Description: `(SDIFF key [key...]) Returns the difference between all the sets in the given keys.
+If the first key provided is the only valid set, then this key's set will be returned as the result.
+All keys that are non-existed or hold values that are not sets will be skipped.`,
+                        Sync: false,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) &lt; 2 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return cmd[1:], nil</span>
+                        },
+                        HandlerFunc: handleSDIFF,
+                },
+                {
+                        Command:    "sdiffstore",
+                        Categories: []string{utils.SetCategory, utils.WriteCategory, utils.SlowCategory},
+                        Description: `(SDIFFSTORE destination key [key...]) Works the same as SDIFF but also stores the result at 'destination'.
+Returns the cardinality of the new set`,
+                        Sync: true,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) &lt; 3 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return cmd[1:], nil</span>
+                        },
+                        HandlerFunc: handleSDIFFSTORE,
+                },
+                {
+                        Command:     "sinter",
+                        Categories:  []string{utils.SetCategory, utils.WriteCategory, utils.SlowCategory},
+                        Description: "(SINTER key [key...]) Returns the intersection of multiple sets.",
+                        Sync:        false,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) &lt; 2 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return cmd[1:], nil</span>
+                        },
+                        HandlerFunc: handleSINTER,
+                },
+                {
+                        Command:     "sintercard",
+                        Categories:  []string{utils.SetCategory, utils.ReadCategory, utils.SlowCategory},
+                        Description: "(SINTERCARD key [key...] [LIMIT limit]) Returns the cardinality of the intersection between multiple sets.",
+                        Sync:        false,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) &lt; 2 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return cmd[1:], nil</span>
+                        },
+                        HandlerFunc: handleSINTERCARD,
+                },
+                {
+                        Command:     "sinterstore",
+                        Categories:  []string{utils.SetCategory, utils.WriteCategory, utils.SlowCategory},
+                        Description: "(SINTERSTORE destination key [key...]) Stores the intersection of multiple sets at the destination key.",
+                        Sync:        true,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) &lt; 3 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return cmd[1:], nil</span>
+                        },
+                        HandlerFunc: handleSINTERSTORE,
+                },
+                {
+                        Command:     "sismember",
+                        Categories:  []string{utils.SetCategory, utils.ReadCategory, utils.FastCategory},
+                        Description: "(SISMEMBER key member) Returns if member is contained in the set.",
+                        Sync:        false,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) &lt; 3 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return []string{cmd[1]}, nil</span>
+                        },
+                        HandlerFunc: handleSISMEMBER,
+                },
+                {
+                        Command:     "smembers",
+                        Categories:  []string{utils.SetCategory, utils.ReadCategory, utils.SlowCategory},
+                        Description: "(SMEMBERS key) Returns all members of a set.",
+                        Sync:        false,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) != 2 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return []string{cmd[1]}, nil</span>
+                        },
+                        HandlerFunc: handleSMEMBERS,
+                },
+                {
+                        Command:     "smismember",
+                        Categories:  []string{utils.SetCategory, utils.ReadCategory, utils.FastCategory},
+                        Description: "(SMISMEMBER key member [member...]) Returns if multiple members are in the set.",
+                        Sync:        false,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) &lt; 3 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return []string{cmd[1]}, nil</span>
+                        },
+                        HandlerFunc: handleSMISMEMBER,
+                },
+
+                {
+                        Command:     "smove",
+                        Categories:  []string{utils.SetCategory, utils.WriteCategory, utils.FastCategory},
+                        Description: "(SMOVE source destination member) Moves a member from source set to destination set.",
+                        Sync:        true,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) != 4 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return cmd[1:3], nil</span>
+                        },
+                        HandlerFunc: handleSMOVE,
+                },
+                {
+                        Command:     "spop",
+                        Categories:  []string{utils.SetCategory, utils.WriteCategory, utils.SlowCategory},
+                        Description: "(SPOP key [count]) Returns and removes one or more random members from the set.",
+                        Sync:        true,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) &lt; 2 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return []string{cmd[1]}, nil</span>
+                        },
+                        HandlerFunc: handleSPOP,
+                },
+                {
+                        Command:     "srandmember",
+                        Categories:  []string{utils.SetCategory, utils.ReadCategory, utils.SlowCategory},
+                        Description: "(SRANDMEMBER key [count]) Returns one or more random members from the set without removing them.",
+                        Sync:        false,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) &lt; 2 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return []string{cmd[1]}, nil</span>
+                        },
+                        HandlerFunc: handleSRANDMEMBER,
+                },
+                {
+                        Command:     "srem",
+                        Categories:  []string{utils.SetCategory, utils.WriteCategory, utils.FastCategory},
+                        Description: "(SREM key member [member...]) Remove one or more members from a set.",
+                        Sync:        true,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) &lt; 3 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return []string{cmd[1]}, nil</span>
+                        },
+                        HandlerFunc: handleSREM,
+                },
+                {
+                        Command:     "sunion",
+                        Categories:  []string{utils.SetCategory, utils.ReadCategory, utils.SlowCategory},
+                        Description: "(SUNION key [key...]) Returns the members of the set resulting from the union of the provided sets.",
+                        Sync:        false,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) &lt; 2 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return cmd[1:], nil</span>
+                        },
+                        HandlerFunc: handleSUNION,
+                },
+                {
+                        Command:     "sunionstore",
+                        Categories:  []string{utils.SetCategory, utils.WriteCategory, utils.SlowCategory},
+                        Description: "(SUNIONSTORE destination key [key...]) Stores the union of the given sets into destination.",
+                        Sync:        true,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) &lt; 3 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return cmd[1:], nil</span>
+                        },
+                        HandlerFunc: handleSUNIONSTORE,
+                },
+        }
+}
+</pre>
+		
+		<pre class="file" id="file10" style="display: none">package set
+
+import (
+        "github.com/echovault/echovault/src/utils"
+        "math/rand"
+        "slices"
+)
+
+type Set struct {
+        members map[string]interface{}
+        length  int
+}
+
+func NewSet(elems []string) *Set <span class="cov8" title="1">{
+        set := &amp;Set{
+                members: make(map[string]interface{}),
+                length:  0,
+        }
+        set.Add(elems)
+        return set
+}</span>
+
+func (set *Set) Add(elems []string) int <span class="cov8" title="1">{
+        count := 0
+        for _, e := range elems </span><span class="cov8" title="1">{
+                if !set.Contains(e) </span><span class="cov8" title="1">{
+                        set.members[e] = struct{}{}
+                        count += 1
+                }</span>
+        }
+        <span class="cov8" title="1">set.length += count
+        return count</span>
+}
+
+func (set *Set) Get(e string) interface{} <span class="cov8" title="1">{
+        return set.members[e]
+}</span>
+
+func (set *Set) GetAll() []string <span class="cov8" title="1">{
+        var res []string
+        for e, _ := range set.members </span><span class="cov8" title="1">{
+                res = append(res, e)
+        }</span>
+        <span class="cov8" title="1">return res</span>
+}
+
+func (set *Set) Cardinality() int <span class="cov8" title="1">{
+        return set.length
+}</span>
+
+func (set *Set) GetRandom(count int) []string <span class="cov8" title="1">{
+        keys := set.GetAll()
+
+        if count == 0 </span><span class="cov0" title="0">{
+                return []string{}
+        }</span>
+
+        <span class="cov8" title="1">if utils.AbsInt(count) &gt;= set.Cardinality() </span><span class="cov0" title="0">{
+                return keys
+        }</span>
+
+        <span class="cov8" title="1">res := []string{}
+
+        var n int
+
+        if count &lt; 0 </span><span class="cov0" title="0">{
+                // If count is negative, allow repeat elements
+                for i := 0; i &lt; utils.AbsInt(count); i++ </span><span class="cov0" title="0">{
+                        n = rand.Intn(len(keys))
+                        res = append(res, keys[n])
+                }</span>
+        } else<span class="cov8" title="1"> {
+                // Count is positive, do not allow repeat elements
+                for i := 0; i &lt; utils.AbsInt(count); </span><span class="cov8" title="1">{
+                        n = rand.Intn(len(keys))
+                        if !slices.Contains(res, keys[n]) </span><span class="cov8" title="1">{
+                                res = append(res, keys[n])
+                                keys = utils.Filter(keys, func(elem string) bool </span><span class="cov8" title="1">{
+                                        return elem != keys[n]
+                                }</span>)
+                                <span class="cov8" title="1">i++</span>
+                        }
+                }
+        }
+
+        <span class="cov8" title="1">return res</span>
+}
+
+func (set *Set) Remove(elems []string) int <span class="cov8" title="1">{
+        count := 0
+        for _, e := range elems </span><span class="cov8" title="1">{
+                if set.Get(e) != nil </span><span class="cov8" title="1">{
+                        delete(set.members, e)
+                        count += 1
+                }</span>
+        }
+        <span class="cov8" title="1">set.length -= count
+        return count</span>
+}
+
+func (set *Set) Pop(count int) []string <span class="cov8" title="1">{
+        keys := set.GetRandom(count)
+        set.Remove(keys)
+        return keys
+}</span>
+
+func (set *Set) Contains(e string) bool <span class="cov8" title="1">{
+        return set.Get(e) != nil
+}</span>
+
+// Subtract received a list of sets and finds the difference between sets provided
+func (set *Set) Subtract(others []*Set) *Set <span class="cov8" title="1">{
+        diff := NewSet(set.GetAll())
+        var remove []string
+        for _, s := range others </span><span class="cov8" title="1">{
+                for k, _ := range s.members </span><span class="cov8" title="1">{
+                        if diff.Contains(k) </span><span class="cov8" title="1">{
+                                remove = append(remove, k)
+                        }</span>
+                }
+        }
+        <span class="cov8" title="1">diff.Remove(remove)
+        return diff</span>
+}
+
+func (set *Set) Move(destination *Set, e string) int <span class="cov8" title="1">{
+        if !set.Contains(e) </span><span class="cov8" title="1">{
+                return 0
+        }</span>
+        <span class="cov8" title="1">set.Remove([]string{e})
+        destination.Add([]string{e})
+        return 1</span>
+}
+
+// The Intersection accepts limit parameter of type int and a list of sets whose intersects are to be calculated.
+// When limit is greater than 0, then the calculation will stop once the intersect cardinality reaches limit without
+// calculating the full intersect.
+func Intersection(limit int, sets ...*Set) (*Set, bool) <span class="cov8" title="1">{
+        // Use divide &amp; conquer to get the set intersections
+        switch len(sets) </span>{
+        case 1:<span class="cov8" title="1">
+                return sets[0], false</span>
+        case 2:<span class="cov8" title="1">
+                intersection := NewSet([]string{})
+                var limitReached bool
+                for _, member := range sets[0].GetAll() </span><span class="cov8" title="1">{
+                        if limit &gt; 0 &amp;&amp; intersection.Cardinality() &gt;= limit </span><span class="cov8" title="1">{
+                                limitReached = true
+                                break</span>
+                        }
+                        <span class="cov8" title="1">if sets[1].Contains(member) </span><span class="cov8" title="1">{
+                                intersection.Add([]string{member})
+                        }</span>
+                }
+                <span class="cov8" title="1">return intersection, limitReached</span>
+        default:<span class="cov8" title="1">
+                left, stop := Intersection(limit, sets[0:len(sets)/2]...)
+                if stop </span><span class="cov0" title="0">{ // Check if limit is reached by left, if it is, return left
+                        return left, stop
+                }</span>
+                <span class="cov8" title="1">right, stop := Intersection(limit, sets[len(sets)/2:]...)
+                if stop </span><span class="cov8" title="1">{ // Check if limit is reached by right, if it is, return right
+                        return right, stop
+                }</span>
+                <span class="cov8" title="1">return Intersection(limit, left, right)</span>
+        }
+}
+
+// Union takes a slice of sets and generates a union
+func Union(sets ...*Set) *Set <span class="cov8" title="1">{
+        switch len(sets) </span>{
+        case 1:<span class="cov8" title="1">
+                return sets[0]</span>
+        case 2:<span class="cov8" title="1">
+                union := sets[0]
+                union.Add(sets[1].GetAll())
+                return union</span>
+        default:<span class="cov8" title="1">
+                left := Union(sets[0 : len(sets)/2]...)
+                right := Union(sets[len(sets)/2:]...)
+                return Union(left, right)</span>
+        }
+}
+</pre>
+		
+		<pre class="file" id="file11" style="display: none">package sorted_set
+
+import (
+        "cmp"
+        "context"
+        "errors"
+        "fmt"
+        "github.com/echovault/echovault/src/utils"
+        "math"
+        "net"
+        "slices"
+        "strconv"
+        "strings"
+)
+
+func handleZADD(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
+        if len(cmd) &lt; 4 </span><span class="cov0" title="0">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov0" title="0">key := cmd[1]
+
+        var updatePolicy interface{} = nil
+        var comparison interface{} = nil
+        var changed interface{} = nil
+        var incr interface{} = nil
+
+        // Find the first valid score and this will be the start of the score/member pairs
+        var membersStartIndex int
+        for i := 0; i &lt; len(cmd); i++ </span><span class="cov0" title="0">{
+                if membersStartIndex != 0 </span><span class="cov0" title="0">{
+                        break</span>
+                }
+                <span class="cov0" title="0">switch utils.AdaptType(cmd[i]).(type) </span>{
+                case string:<span class="cov0" title="0">
+                        if slices.Contains([]string{"-inf", "+inf"}, strings.ToLower(cmd[i])) </span><span class="cov0" title="0">{
+                                membersStartIndex = i
+                        }</span>
+                case float64:<span class="cov0" title="0">
+                        membersStartIndex = i</span>
+                case int:<span class="cov0" title="0">
+                        membersStartIndex = i</span>
+                }
+        }
+
+        <span class="cov0" title="0">if membersStartIndex &lt; 2 || len(cmd[membersStartIndex:])%2 != 0 </span><span class="cov0" title="0">{
+                return nil, errors.New("score/member pairs must be float/string")
+        }</span>
+
+        <span class="cov0" title="0">var members []MemberParam
+
+        for i := 0; i &lt; len(cmd[membersStartIndex:]); i++ </span><span class="cov0" title="0">{
+                if i%2 != 0 </span><span class="cov0" title="0">{
+                        continue</span>
+                }
+                <span class="cov0" title="0">score := utils.AdaptType(cmd[membersStartIndex:][i])
+                switch score.(type) </span>{
+                default:<span class="cov0" title="0">
+                        return nil, errors.New("invalid score in score/member list")</span>
+                case string:<span class="cov0" title="0">
+                        var s float64
+                        if strings.ToLower(score.(string)) == "-inf" </span><span class="cov0" title="0">{
+                                s = math.Inf(-1)
+                                members = append(members, MemberParam{
+                                        value: Value(cmd[membersStartIndex:][i+1]),
+                                        score: Score(s),
+                                })
+                        }</span>
+                        <span class="cov0" title="0">if strings.ToLower(score.(string)) == "+inf" </span><span class="cov0" title="0">{
+                                s = math.Inf(1)
+                                members = append(members, MemberParam{
+                                        value: Value(cmd[membersStartIndex:][i+1]),
+                                        score: Score(s),
+                                })
+                        }</span>
+                case float64:<span class="cov0" title="0">
+                        s, _ := score.(float64)
+                        members = append(members, MemberParam{
+                                value: Value(cmd[membersStartIndex:][i+1]),
+                                score: Score(s),
+                        })</span>
+                case int:<span class="cov0" title="0">
+                        s, _ := score.(int)
+                        members = append(members, MemberParam{
+                                value: Value(cmd[membersStartIndex:][i+1]),
+                                score: Score(s),
+                        })</span>
+                }
+        }
+
+        // Parse options using membersStartIndex as the upper limit
+        <span class="cov0" title="0">if membersStartIndex &gt; 2 </span><span class="cov0" title="0">{
+                options := cmd[2:membersStartIndex]
+                for _, option := range options </span><span class="cov0" title="0">{
+                        if slices.Contains([]string{"xx", "nx"}, strings.ToLower(option)) </span><span class="cov0" title="0">{
+                                updatePolicy = option
+                                continue</span>
+                        }
+                        <span class="cov0" title="0">if slices.Contains([]string{"gt", "lt"}, strings.ToLower(option)) </span><span class="cov0" title="0">{
+                                comparison = option
+                                continue</span>
+                        }
+                        <span class="cov0" title="0">if strings.EqualFold(option, "ch") </span><span class="cov0" title="0">{
+                                changed = option
+                                continue</span>
+                        }
+                        <span class="cov0" title="0">if strings.EqualFold(option, "incr") </span><span class="cov0" title="0">{
+                                incr = option
+                                continue</span>
+                        }
+                        <span class="cov0" title="0">return nil, fmt.Errorf("invalid option %s", option)</span>
+                }
+        }
+
+        <span class="cov0" title="0">if server.KeyExists(key) </span><span class="cov0" title="0">{
+                // Key exists
+                _, err := server.KeyLock(ctx, key)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                <span class="cov0" title="0">defer server.KeyUnlock(key)
+                set, ok := server.GetValue(key).(*SortedSet)
+                if !ok </span><span class="cov0" title="0">{
+                        return nil, fmt.Errorf("value at %s is not a sorted set", key)
+                }</span>
+                <span class="cov0" title="0">count, err := set.AddOrUpdate(members, updatePolicy, comparison, changed, incr)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                // If INCR option is provided, return the new score value
+                <span class="cov0" title="0">if incr != nil </span><span class="cov0" title="0">{
+                        m := set.Get(members[0].value)
+                        return []byte(fmt.Sprintf("+%f\r\n\r\n", m.score)), nil
+                }</span>
+
+                <span class="cov0" title="0">return []byte(fmt.Sprintf(":%d\r\n\r\n", count)), nil</span>
+        }
+
+        // Key does not exist
+        <span class="cov0" title="0">_, err := server.CreateKeyAndLock(ctx, key)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">defer server.KeyUnlock(key)
+
+        set := NewSortedSet(members)
+        server.SetValue(ctx, key, set)
+
+        return []byte(fmt.Sprintf(":%d\r\n\r\n", set.Cardinality())), nil</span>
+}
+
+func handleZCARD(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
+        if len(cmd) != 2 </span><span class="cov0" title="0">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+        <span class="cov0" title="0">key := cmd[1]
+
+        if !server.KeyExists(key) </span><span class="cov0" title="0">{
+                return []byte("*0\r\n\r\n"), nil
+        }</span>
+
+        <span class="cov0" title="0">_, err := server.KeyRLock(ctx, key)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">defer server.KeyRUnlock(key)
+
+        set, ok := server.GetValue(key).(*SortedSet)
+        if !ok </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("value at %s is not a sorted set", key)
+        }</span>
+
+        <span class="cov0" title="0">return []byte(fmt.Sprintf(":%d\r\n\r\n", set.Cardinality())), nil</span>
+}
+
+func handleZCOUNT(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
+        if len(cmd) != 4 </span><span class="cov0" title="0">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov0" title="0">key := cmd[1]
+
+        minimum := Score(math.Inf(-1))
+        switch utils.AdaptType(cmd[2]).(type) </span>{
+        default:<span class="cov0" title="0">
+                return nil, errors.New("min constraint must be a double")</span>
+        case string:<span class="cov0" title="0">
+                if strings.ToLower(cmd[2]) == "+inf" </span><span class="cov0" title="0">{
+                        minimum = Score(math.Inf(1))
+                }</span> else<span class="cov0" title="0"> {
+                        return nil, errors.New("min constraint must be a double")
+                }</span>
+        case float64:<span class="cov0" title="0">
+                s, _ := utils.AdaptType(cmd[2]).(float64)
+                minimum = Score(s)</span>
+        case int:<span class="cov0" title="0">
+                s, _ := utils.AdaptType(cmd[2]).(int)
+                minimum = Score(s)</span>
+        }
+
+        <span class="cov0" title="0">maximum := Score(math.Inf(1))
+        switch utils.AdaptType(cmd[3]).(type) </span>{
+        default:<span class="cov0" title="0">
+                return nil, errors.New("max constraint must be a double")</span>
+        case string:<span class="cov0" title="0">
+                if strings.ToLower(cmd[3]) == "-inf" </span><span class="cov0" title="0">{
+                        maximum = Score(math.Inf(-1))
+                }</span> else<span class="cov0" title="0"> {
+                        return nil, errors.New("max constraint must be a double")
+                }</span>
+        case float64:<span class="cov0" title="0">
+                s, _ := utils.AdaptType(cmd[3]).(float64)
+                maximum = Score(s)</span>
+        case int:<span class="cov0" title="0">
+                s, _ := utils.AdaptType(cmd[3]).(int)
+                maximum = Score(s)</span>
+        }
+
+        <span class="cov0" title="0">if !server.KeyExists(key) </span><span class="cov0" title="0">{
+                return []byte("*0\r\n\r\n"), nil
+        }</span>
+
+        <span class="cov0" title="0">_, err := server.KeyRLock(ctx, key)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">defer server.KeyRUnlock(key)
+
+        set, ok := server.GetValue(key).(*SortedSet)
+        if !ok </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("value at %s is not a sorted set", key)
+        }</span>
+
+        <span class="cov0" title="0">var members []MemberParam
+        for _, m := range set.GetAll() </span><span class="cov0" title="0">{
+                if m.score &gt;= minimum &amp;&amp; m.score &lt;= maximum </span><span class="cov0" title="0">{
+                        members = append(members, m)
+                }</span>
+        }
+
+        <span class="cov0" title="0">return []byte(fmt.Sprintf(":%d\r\n\r\n", len(members))), nil</span>
+}
+
+func handleZLEXCOUNT(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
+        if len(cmd) != 4 </span><span class="cov0" title="0">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov0" title="0">key := cmd[1]
+        minimum := cmd[2]
+        maximum := cmd[3]
+
+        if !server.KeyExists(key) </span><span class="cov0" title="0">{
+                return []byte("+(nil)\r\n\r\n"), nil
+        }</span>
+
+        <span class="cov0" title="0">if _, err := server.KeyRLock(ctx, key); err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">defer server.KeyRUnlock(key)
+
+        set, ok := server.GetValue(key).(*SortedSet)
+        if !ok </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("value at %s is not a sorted set", key)
+        }</span>
+
+        <span class="cov0" title="0">members := set.GetAll()
+
+        // Check if all members has the same score
+        for i := 0; i &lt; len(members)-2; i++ </span><span class="cov0" title="0">{
+                if members[i].score != members[i+1].score </span><span class="cov0" title="0">{
+                        return []byte("+(nil)\r\n\r\n"), nil
+                }</span>
+        }
+
+        <span class="cov0" title="0">count := 0
+
+        for _, m := range members </span><span class="cov0" title="0">{
+                if slices.Contains([]int{1, 0}, compareLex(string(m.value), minimum)) &amp;&amp;
+                        slices.Contains([]int{-1, 0}, compareLex(string(m.value), maximum)) </span><span class="cov0" title="0">{
+                        count += 1
+                }</span>
+        }
+
+        <span class="cov0" title="0">return []byte(fmt.Sprintf(":%d\r\n\r\n", count)), nil</span>
+}
+
+func handleZDIFF(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
+        if len(cmd) &lt; 3 </span><span class="cov0" title="0">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov0" title="0">keys := utils.Filter(cmd[1:], func(s string) bool </span><span class="cov0" title="0">{
+                return !strings.EqualFold(s, "withscores")
+        }</span>)
+
+        <span class="cov0" title="0">withscoresIndex := slices.IndexFunc(cmd, func(s string) bool </span><span class="cov0" title="0">{
+                return strings.EqualFold(s, "withscores")
+        }</span>)
+        <span class="cov0" title="0">if withscoresIndex &gt; -1 &amp;&amp; withscoresIndex &lt; 2 </span><span class="cov0" title="0">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov0" title="0">locks := make(map[string]bool)
+        defer func() </span><span class="cov0" title="0">{
+                for key, locked := range locks </span><span class="cov0" title="0">{
+                        if locked </span><span class="cov0" title="0">{
+                                server.KeyRUnlock(key)
+                        }</span>
+                }
+        }()
+
+        <span class="cov0" title="0">var sets []*SortedSet
+
+        for _, key := range keys </span><span class="cov0" title="0">{
+                if !server.KeyExists(key) </span><span class="cov0" title="0">{
+                        continue</span>
+                }
+                <span class="cov0" title="0">locked, err := server.KeyRLock(ctx, key)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                <span class="cov0" title="0">locks[key] = locked
+                set, ok := server.GetValue(key).(*SortedSet)
+                if !ok </span><span class="cov0" title="0">{
+                        return nil, fmt.Errorf("value at error %s is not a sorted set", key)
+                }</span>
+                <span class="cov0" title="0">sets = append(sets, set)</span>
+        }
+
+        <span class="cov0" title="0">var diff *SortedSet
+
+        switch len(sets) </span>{
+        case 0:<span class="cov0" title="0">
+                return []byte("*0\r\n\r\n"), nil</span>
+        case 1:<span class="cov0" title="0">
+                diff = sets[0]</span>
+        default:<span class="cov0" title="0">
+                diff = sets[0].Subtract(sets[1:])</span>
+        }
+
+        <span class="cov0" title="0">res := fmt.Sprintf("*%d", diff.Cardinality())
+        includeScores := withscoresIndex != -1 &amp;&amp; withscoresIndex &gt;= 2
+
+        var str string
+        for i, m := range diff.GetAll() </span><span class="cov0" title="0">{
+                if includeScores </span><span class="cov0" title="0">{
+                        str = fmt.Sprintf("%s %f", m.value, m.score)
+                        res += fmt.Sprintf("\r\n$%d\r\n%s", len(str), str)
+                }</span> else<span class="cov0" title="0"> {
+                        str = string(m.value)
+                        res += fmt.Sprintf("\r\n$%d\r\n%s", len(str), str)
+                }</span>
+                <span class="cov0" title="0">if i == diff.Cardinality()-1 </span><span class="cov0" title="0">{
+                        res += "\r\n\r\n"
+                }</span>
+        }
+
+        <span class="cov0" title="0">return []byte(res), nil</span>
+}
+
+func handleZDIFFSTORE(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
+        if len(cmd) &lt; 3 </span><span class="cov0" title="0">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov0" title="0">destination := cmd[1]
+        keys := cmd[2:]
+
+        locks := make(map[string]bool)
+        defer func() </span><span class="cov0" title="0">{
+                for key, locked := range locks </span><span class="cov0" title="0">{
+                        if locked </span><span class="cov0" title="0">{
+                                server.KeyRUnlock(key)
+                        }</span>
+                }
+        }()
+
+        <span class="cov0" title="0">var sets []*SortedSet
+
+        for _, key := range keys </span><span class="cov0" title="0">{
+                if server.KeyExists(key) </span><span class="cov0" title="0">{
+                        _, err := server.KeyRLock(ctx, key)
+                        if err != nil </span><span class="cov0" title="0">{
+                                return nil, err
+                        }</span>
+                        <span class="cov0" title="0">set, ok := server.GetValue(key).(*SortedSet)
+                        if !ok </span><span class="cov0" title="0">{
+                                return nil, fmt.Errorf("value at %s is not a sorted set", key)
+                        }</span>
+                        <span class="cov0" title="0">sets = append(sets, set)</span>
+                }
+        }
+
+        <span class="cov0" title="0">var diff *SortedSet
+
+        if len(sets) &gt; 1 </span><span class="cov0" title="0">{
+                diff = sets[0].Subtract(sets[1:])
+        }</span> else<span class="cov0" title="0"> if len(sets) == 1 </span><span class="cov0" title="0">{
+                diff = sets[0]
+        }</span> else<span class="cov0" title="0"> {
+                return nil, errors.New("not enough sorted sets to calculate difference")
+        }</span>
+
+        <span class="cov0" title="0">if server.KeyExists(destination) </span><span class="cov0" title="0">{
+                _, err := server.KeyLock(ctx, destination)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+        } else<span class="cov0" title="0"> {
+                _, err := server.CreateKeyAndLock(ctx, destination)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+        }
+        <span class="cov0" title="0">defer server.KeyUnlock(destination)
+
+        server.SetValue(ctx, destination, diff)
+
+        return []byte(fmt.Sprintf(":%d\r\n\r\n", diff.Cardinality())), nil</span>
+}
+
+func handleZINCRBY(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
+        if len(cmd) != 4 </span><span class="cov0" title="0">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov0" title="0">key := cmd[1]
+        member := Value(cmd[3])
+        var increment Score
+
+        switch utils.AdaptType(cmd[2]).(type) </span>{
+        default:<span class="cov0" title="0">
+                return nil, errors.New("increment must be a double")</span>
+        case string:<span class="cov0" title="0">
+                if strings.EqualFold("-inf", strings.ToLower(cmd[2])) </span><span class="cov0" title="0">{
+                        increment = Score(math.Inf(-1))
+                }</span> else<span class="cov0" title="0"> if strings.EqualFold("+inf", strings.ToLower(cmd[2])) </span><span class="cov0" title="0">{
+                        increment = Score(math.Inf(1))
+                }</span> else<span class="cov0" title="0"> {
+                        return nil, errors.New("increment must be a double")
+                }</span>
+        case float64:<span class="cov0" title="0">
+                s, _ := utils.AdaptType(cmd[2]).(float64)
+                increment = Score(s)</span>
+        case int:<span class="cov0" title="0">
+                s, _ := utils.AdaptType(cmd[2]).(int)
+                increment = Score(s)</span>
+        }
+
+        <span class="cov0" title="0">if server.KeyExists(key) </span><span class="cov0" title="0">{
+                _, err := server.KeyLock(ctx, key)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                <span class="cov0" title="0">defer server.KeyUnlock(key)
+                set, ok := server.GetValue(key).(*SortedSet)
+                if !ok </span><span class="cov0" title="0">{
+                        return nil, fmt.Errorf("value at %s is not a sorted set", key)
+                }</span>
+                <span class="cov0" title="0">_, err = set.AddOrUpdate(
+                        []MemberParam{{value: member, score: increment}}, "xx", nil, nil, "incr")
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                <span class="cov0" title="0">return []byte(fmt.Sprintf("+%f\r\n\r\n", set.Get(member).score)), nil</span>
+        }
+
+        <span class="cov0" title="0">_, err := server.CreateKeyAndLock(ctx, key)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">defer server.KeyUnlock(key)
+
+        set := NewSortedSet([]MemberParam{
+                {
+                        value: member,
+                        score: increment,
+                },
+        })
+        server.SetValue(ctx, key, set)
+
+        return []byte(fmt.Sprintf("+%f\r\n\r\n", set.Get(member).score)), nil</span>
+}
+
+func handleZINTER(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
+        if len(cmd) &lt; 2 </span><span class="cov0" title="0">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov0" title="0">keys, weights, aggregate, withscores, err := extractKeysWeightsAggregateWithScores(cmd)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        <span class="cov0" title="0">locks := make(map[string]bool)
+        defer func() </span><span class="cov0" title="0">{
+                for key, locked := range locks </span><span class="cov0" title="0">{
+                        if locked </span><span class="cov0" title="0">{
+                                server.KeyRUnlock(key)
+                        }</span>
+                }
+        }()
+
+        <span class="cov0" title="0">var sets []*SortedSet
+
+        for _, key := range keys </span><span class="cov0" title="0">{
+                if server.KeyExists(key) </span><span class="cov0" title="0">{
+                        _, err := server.KeyRLock(ctx, key)
+                        if err != nil </span><span class="cov0" title="0">{
+                                return nil, err
+                        }</span>
+                        <span class="cov0" title="0">locks[key] = true
+                        set, ok := server.GetValue(key).(*SortedSet)
+                        if !ok </span><span class="cov0" title="0">{
+                                return nil, fmt.Errorf("value at %s is not a sorted set", key)
+                        }</span>
+                        <span class="cov0" title="0">sets = append(sets, set)</span>
+                }
+        }
+
+        <span class="cov0" title="0">var intersect *SortedSet
+
+        if len(sets) &gt; 1 </span><span class="cov0" title="0">{
+                if intersect, err = sets[0].Intersect(sets[1:], weights, aggregate); err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+        } else<span class="cov0" title="0"> if len(sets) == 1 </span><span class="cov0" title="0">{
+                intersect = sets[0]
+        }</span> else<span class="cov0" title="0"> {
+                return nil, errors.New("not enough sets to form an intersect")
+        }</span>
+
+        <span class="cov0" title="0">res := fmt.Sprintf("*%d", intersect.Cardinality())
+
+        if intersect.Cardinality() &gt; 0 </span><span class="cov0" title="0">{
+                for i, m := range intersect.GetAll() </span><span class="cov0" title="0">{
+                        if withscores </span><span class="cov0" title="0">{
+                                s := fmt.Sprintf("%s %f", m.value, m.score)
+                                res += fmt.Sprintf("\r\n$%d\r\n%s", len(s), s)
+                        }</span> else<span class="cov0" title="0"> {
+                                res += fmt.Sprintf("\r\n%s", m.value)
+                        }</span>
+                        <span class="cov0" title="0">if i == intersect.Cardinality()-1 </span><span class="cov0" title="0">{
+                                res += "\r\n\r\n"
+                        }</span>
+                }
+        } else<span class="cov0" title="0"> {
+                res += "\r\n\r\n"
+        }</span>
+
+        <span class="cov0" title="0">return []byte(res), nil</span>
+}
+
+func handleZINTERSTORE(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
+        if len(cmd) &lt; 3 </span><span class="cov0" title="0">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov0" title="0">destination := cmd[1]
+
+        cmd = slices.DeleteFunc(cmd, func(s string) bool </span><span class="cov0" title="0">{
+                return s == destination
+        }</span>)
+
+        <span class="cov0" title="0">keys, weights, aggregate, _, err := extractKeysWeightsAggregateWithScores(cmd)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        <span class="cov0" title="0">locks := make(map[string]bool)
+        defer func() </span><span class="cov0" title="0">{
+                for key, locked := range locks </span><span class="cov0" title="0">{
+                        if locked </span><span class="cov0" title="0">{
+                                server.KeyRUnlock(key)
+                        }</span>
+                }
+        }()
+
+        <span class="cov0" title="0">var sets []*SortedSet
+
+        for _, key := range keys </span><span class="cov0" title="0">{
+                _, err := server.KeyRLock(ctx, key)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                <span class="cov0" title="0">locks[key] = true
+                set, ok := server.GetValue(key).(*SortedSet)
+                if !ok </span><span class="cov0" title="0">{
+                        return nil, fmt.Errorf("value at %s is not a sorted set", key)
+                }</span>
+                <span class="cov0" title="0">sets = append(sets, set)</span>
+        }
+
+        <span class="cov0" title="0">var intersect *SortedSet
+
+        if len(sets) &gt; 1 </span><span class="cov0" title="0">{
+                if intersect, err = sets[0].Intersect(sets[1:], weights, aggregate); err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+        } else<span class="cov0" title="0"> if len(sets) == 1 </span><span class="cov0" title="0">{
+                intersect = sets[0]
+        }</span> else<span class="cov0" title="0"> {
+                return nil, errors.New("not enough sets to form an intersect")
+        }</span>
+
+        <span class="cov0" title="0">if server.KeyExists(destination) </span><span class="cov0" title="0">{
+                if _, err := server.KeyLock(ctx, destination); err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+        } else<span class="cov0" title="0"> {
+                if _, err := server.CreateKeyAndLock(ctx, destination); err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+        }
+        <span class="cov0" title="0">defer server.KeyUnlock(destination)
+
+        server.SetValue(ctx, destination, intersect)
+
+        return []byte(fmt.Sprintf(":%d\r\n\r\n", intersect.Cardinality())), nil</span>
+}
+
+func handleZMPOP(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
+        if len(cmd) &lt; 2 </span><span class="cov0" title="0">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov0" title="0">count := 1
+        policy := "min"
+        modifierIdx := -1
+
+        // Parse COUNT from command
+        countIdx := slices.IndexFunc(cmd, func(s string) bool </span><span class="cov0" title="0">{
+                return strings.ToLower(s) == "count"
+        }</span>)
+        <span class="cov0" title="0">if countIdx != -1 </span><span class="cov0" title="0">{
+                if countIdx &lt; 2 </span><span class="cov0" title="0">{
+                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                }</span>
+                <span class="cov0" title="0">if countIdx == len(cmd)-1 </span><span class="cov0" title="0">{
+                        return nil, errors.New("count must be a positive integer")
+                }</span>
+                <span class="cov0" title="0">c, err := strconv.Atoi(cmd[countIdx+1])
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                <span class="cov0" title="0">if c &lt;= 0 </span><span class="cov0" title="0">{
+                        return nil, errors.New("count must be a positive integer")
+                }</span>
+                <span class="cov0" title="0">count = c
+                modifierIdx = countIdx</span>
+        }
+
+        // Parse MIN/MAX from the command
+        <span class="cov0" title="0">policyIdx := slices.IndexFunc(cmd, func(s string) bool </span><span class="cov0" title="0">{
+                return slices.Contains([]string{"min", "max"}, strings.ToLower(s))
+        }</span>)
+        <span class="cov0" title="0">if policyIdx != -1 </span><span class="cov0" title="0">{
+                if policyIdx &lt; 2 </span><span class="cov0" title="0">{
+                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                }</span>
+                <span class="cov0" title="0">policy = strings.ToLower(cmd[policyIdx])
+                if modifierIdx == -1 || (policyIdx &lt; modifierIdx) </span><span class="cov0" title="0">{
+                        modifierIdx = policyIdx
+                }</span>
+        }
+
+        <span class="cov0" title="0">var keys []string
+        if modifierIdx == -1 </span><span class="cov0" title="0">{
+                keys = cmd[1:]
+        }</span> else<span class="cov0" title="0"> {
+                keys = cmd[1:modifierIdx]
+        }</span>
+
+        <span class="cov0" title="0">for _, key := range keys </span><span class="cov0" title="0">{
+                if server.KeyExists(key) </span><span class="cov0" title="0">{
+                        _, err := server.KeyLock(ctx, key)
+                        if err != nil </span><span class="cov0" title="0">{
+                                continue</span>
+                        }
+                        <span class="cov0" title="0">v, ok := server.GetValue(key).(*SortedSet)
+                        if !ok || v.Cardinality() == 0 </span><span class="cov0" title="0">{
+                                server.KeyUnlock(key)
+                                continue</span>
+                        }
+                        <span class="cov0" title="0">popped, err := v.Pop(count, policy)
+                        if err != nil </span><span class="cov0" title="0">{
+                                server.KeyUnlock(key)
+                                return nil, err
+                        }</span>
+                        <span class="cov0" title="0">server.KeyUnlock(key)
+                        if popped.Cardinality() == 0 </span><span class="cov0" title="0">{
+                                return []byte("+(nil)\r\n\r\n"), nil
+                        }</span>
+
+                        <span class="cov0" title="0">res := fmt.Sprintf("*%d", popped.Cardinality())
+                        for i, m := range popped.GetAll() </span><span class="cov0" title="0">{
+                                s := fmt.Sprintf("%s %f", m.value, m.score)
+                                res += fmt.Sprintf("\r\n$%d\r\n%s", len(s), s)
+                                if i == popped.Cardinality()-1 </span><span class="cov0" title="0">{
+                                        res += "\r\n\r\n"
+                                }</span>
+                        }
+
+                        <span class="cov0" title="0">return []byte(res), nil</span>
+                }
+        }
+
+        <span class="cov0" title="0">return []byte("+(nil)\r\n\r\n"), nil</span>
+}
+
+func handleZPOP(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
+        if len(cmd) &lt; 2 || len(cmd) &gt; 3 </span><span class="cov0" title="0">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov0" title="0">key := cmd[1]
+        count := 1
+        policy := "min"
+
+        if strings.EqualFold(cmd[0], "zpopmax") </span><span class="cov0" title="0">{
+                policy = "max"
+        }</span>
+
+        <span class="cov0" title="0">if len(cmd) == 3 </span><span class="cov0" title="0">{
+                c, err := strconv.Atoi(cmd[2])
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                <span class="cov0" title="0">count = c</span>
+        }
+
+        <span class="cov0" title="0">if !server.KeyExists(key) </span><span class="cov0" title="0">{
+                return []byte("+(nil)\r\n\r\n"), nil
+        }</span>
+
+        <span class="cov0" title="0">_, err := server.KeyLock(ctx, key)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">defer server.KeyUnlock(key)
+
+        set, ok := server.GetValue(key).(*SortedSet)
+        if !ok </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("value at key %s is not a sorted set", key)
+        }</span>
+
+        <span class="cov0" title="0">popped, err := set.Pop(count, policy)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        <span class="cov0" title="0">res := fmt.Sprintf("*%d", popped.Cardinality())
+        for i, m := range popped.GetAll() </span><span class="cov0" title="0">{
+                s := fmt.Sprintf("%s %f", m.value, m.score)
+                res += fmt.Sprintf("\r\n$%d\r\n%s", len(s), s)
+                if i == popped.Cardinality()-1 </span><span class="cov0" title="0">{
+                        res += "\r\n\r\n"
+                }</span>
+        }
+
+        <span class="cov0" title="0">return []byte(res), nil</span>
+}
+
+func handleZMSCORE(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
+        if len(cmd) &lt; 3 </span><span class="cov0" title="0">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov0" title="0">key := cmd[1]
+
+        if !server.KeyExists(key) </span><span class="cov0" title="0">{
+                return []byte("*0\r\n\r\n"), nil
+        }</span>
+
+        <span class="cov0" title="0">_, err := server.KeyRLock(ctx, key)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">defer server.KeyRUnlock(key)
+
+        set, ok := server.GetValue(key).(*SortedSet)
+        if !ok </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("value at %s is not a sorted set", key)
+        }</span>
+
+        <span class="cov0" title="0">res := fmt.Sprintf("*%d", len(cmd[2:]))
+        var member MemberObject
+        for i, m := range cmd[2:] </span><span class="cov0" title="0">{
+                member = set.Get(Value(m))
+                if !member.exists </span><span class="cov0" title="0">{
+                        res = fmt.Sprintf("%s\r\n_", res)
+                }</span> else<span class="cov0" title="0"> {
+                        res = fmt.Sprintf("%s\r\n+%f", res, member.score)
+                }</span>
+                <span class="cov0" title="0">if i == len(cmd[2:])-1 </span><span class="cov0" title="0">{
+                        res += "\r\n\r\n"
+                }</span>
+        }
+
+        <span class="cov0" title="0">return []byte(res), nil</span>
+}
+
+func handleZRANDMEMBER(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
+        if len(cmd) &lt; 2 || len(cmd) &gt; 4 </span><span class="cov0" title="0">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov0" title="0">key := cmd[1]
+
+        count := 1
+        if len(cmd) &gt;= 3 </span><span class="cov0" title="0">{
+                c, err := strconv.Atoi(cmd[2])
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                <span class="cov0" title="0">count = c</span>
+        }
+
+        <span class="cov0" title="0">withscores := false
+        if len(cmd) == 4 </span><span class="cov0" title="0">{
+                if strings.EqualFold(cmd[3], "withscores") </span><span class="cov0" title="0">{
+                        withscores = true
+                }</span> else<span class="cov0" title="0"> {
+                        return nil, errors.New("last option must be WITHSCORES")
+                }</span>
+        }
+
+        <span class="cov0" title="0">if !server.KeyExists(key) </span><span class="cov0" title="0">{
+                return []byte("+(nil)\r\n\r\n"), nil
+        }</span>
+
+        <span class="cov0" title="0">_, err := server.KeyRLock(ctx, key)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">defer server.KeyRUnlock(key)
+
+        set, ok := server.GetValue(key).(*SortedSet)
+        if !ok </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("value at %s is not a dorted set", key)
+        }</span>
+
+        <span class="cov0" title="0">members := set.GetRandom(count)
+
+        res := fmt.Sprintf("*%d", len(members))
+        for i, m := range members </span><span class="cov0" title="0">{
+                if withscores </span><span class="cov0" title="0">{
+                        s := fmt.Sprintf("%s %s", m.value, strconv.FormatFloat(float64(m.score), 'f', -1, 64))
+                        res += fmt.Sprintf("\r\n$%d\r\n%s", len(s), s)
+                }</span> else<span class="cov0" title="0"> {
+                        res += fmt.Sprintf("\r\n$%d\r\n%s", len(m.value), m.value)
+                }</span>
+                <span class="cov0" title="0">if i == len(members)-1 </span><span class="cov0" title="0">{
+                        res += "\r\n\r\n"
+                }</span>
+        }
+
+        <span class="cov0" title="0">return []byte(res), nil</span>
+}
+
+func handleZRANK(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
+        if len(cmd) &lt; 3 || len(cmd) &gt; 4 </span><span class="cov0" title="0">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov0" title="0">key := cmd[1]
+        member := cmd[2]
+        withscores := false
+
+        if len(cmd) == 4 &amp;&amp; strings.EqualFold(cmd[3], "withscores") </span><span class="cov0" title="0">{
+                withscores = true
+        }</span>
+
+        <span class="cov0" title="0">if !server.KeyExists(key) </span><span class="cov0" title="0">{
+                return []byte("+(nil)\r\n\r\n"), nil
+        }</span>
+
+        <span class="cov0" title="0">if _, err := server.KeyRLock(ctx, key); err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">defer server.KeyRUnlock(key)
+
+        set, ok := server.GetValue(key).(*SortedSet)
+        if !ok </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("value at %s is not a sorted set", key)
+        }</span>
+
+        <span class="cov0" title="0">members := set.GetAll()
+        slices.SortFunc(members, func(a, b MemberParam) int </span><span class="cov0" title="0">{
+                if strings.EqualFold(cmd[0], "zrevrank") </span><span class="cov0" title="0">{
+                        return cmp.Compare(b.score, a.score)
+                }</span>
+                <span class="cov0" title="0">return cmp.Compare(a.score, b.score)</span>
+        })
+
+        <span class="cov0" title="0">for i := 0; i &lt; len(members); i++ </span><span class="cov0" title="0">{
+                if members[i].value == Value(member) </span><span class="cov0" title="0">{
+                        if withscores </span><span class="cov0" title="0">{
+                                score := strconv.FormatFloat(float64(members[i].score), 'f', -1, 64)
+                                return []byte(fmt.Sprintf("*2\r\n:%d\r\n$%d\r\n%s\r\n\r\n", i, len(score), score)), nil
+                        }</span> else<span class="cov0" title="0"> {
+                                return []byte(fmt.Sprintf(":%d\r\n\r\n", i)), nil
+                        }</span>
+                }
+        }
+
+        <span class="cov0" title="0">return []byte("+(nil)\r\n\r\n"), nil</span>
+}
+
+func handleZREM(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
+        if len(cmd) &lt; 3 </span><span class="cov0" title="0">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov0" title="0">key := cmd[1]
+
+        if !server.KeyExists(key) </span><span class="cov0" title="0">{
+                return []byte(":0\r\n\r\n"), nil
+        }</span>
+
+        <span class="cov0" title="0">_, err := server.KeyLock(ctx, key)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">defer server.KeyUnlock(key)
+
+        set, ok := server.GetValue(key).(*SortedSet)
+        if !ok </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("value at %s is not a sorted set", key)
+        }</span>
+
+        <span class="cov0" title="0">deletedCount := 0
+        for _, m := range cmd[2:] </span><span class="cov0" title="0">{
+                if set.Remove(Value(m)) </span><span class="cov0" title="0">{
+                        deletedCount += 1
+                }</span>
+        }
+
+        <span class="cov0" title="0">return []byte(fmt.Sprintf(":%d\r\n\r\n", deletedCount)), nil</span>
+}
+
+func handleZSCORE(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
+        if len(cmd) != 3 </span><span class="cov0" title="0">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+        <span class="cov0" title="0">key := cmd[1]
+        if !server.KeyExists(key) </span><span class="cov0" title="0">{
+                return []byte("+(nil)\r\n\r\n"), nil
+        }</span>
+        <span class="cov0" title="0">_, err := server.KeyRLock(ctx, key)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">defer server.KeyRUnlock(key)
+        set, ok := server.GetValue(key).(*SortedSet)
+        if !ok </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("value at %s is not a sorted set", key)
+        }</span>
+        <span class="cov0" title="0">member := set.Get(Value(cmd[2]))
+        if !member.exists </span><span class="cov0" title="0">{
+                return []byte("+(nil)\r\n\r\n"), nil
+        }</span>
+        <span class="cov0" title="0">return []byte(fmt.Sprintf("+%f\r\n\r\n", member.score)), nil</span>
+}
+
+func handleZREMRANGEBYSCORE(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
+        if len(cmd) != 4 </span><span class="cov0" title="0">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov0" title="0">deletedCount := 0
+        key := cmd[1]
+
+        minimum, err := strconv.ParseFloat(cmd[2], 64)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        <span class="cov0" title="0">maximum, err := strconv.ParseFloat(cmd[3], 64)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        <span class="cov0" title="0">if !server.KeyExists(key) </span><span class="cov0" title="0">{
+                return []byte("+(nil)\r\n\r\n"), nil
+        }</span>
+
+        <span class="cov0" title="0">if _, err := server.KeyLock(ctx, key); err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">defer server.KeyUnlock(key)
+
+        set, ok := server.GetValue(key).(*SortedSet)
+        if !ok </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("value at %s is not a sorted set", key)
+        }</span>
+
+        <span class="cov0" title="0">for _, m := range set.GetAll() </span><span class="cov0" title="0">{
+                if m.score &gt;= Score(minimum) &amp;&amp; m.score &lt;= Score(maximum) </span><span class="cov0" title="0">{
+                        set.Remove(m.value)
+                        deletedCount += 1
+                }</span>
+        }
+
+        <span class="cov0" title="0">return []byte(fmt.Sprintf(":%d\r\n\r\n", deletedCount)), nil</span>
+}
+
+func handleZREMRANGEBYRANK(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
+        if len(cmd) != 4 </span><span class="cov0" title="0">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov0" title="0">key := cmd[1]
+
+        start, err := strconv.Atoi(cmd[2])
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        <span class="cov0" title="0">stop, err := strconv.Atoi(cmd[3])
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        <span class="cov0" title="0">if !server.KeyExists(key) </span><span class="cov0" title="0">{
+                return []byte("+(nil)\r\n\r\n"), nil
+        }</span>
+
+        <span class="cov0" title="0">if _, err := server.KeyLock(ctx, key); err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">defer server.KeyUnlock(key)
+
+        set, ok := server.GetValue(key).(*SortedSet)
+        if !ok </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("value at %s is not a sorted set", key)
+        }</span>
+
+        <span class="cov0" title="0">if start &lt; 0 </span><span class="cov0" title="0">{
+                start = start + set.Cardinality()
+        }</span>
+        <span class="cov0" title="0">if stop &lt; 0 </span><span class="cov0" title="0">{
+                stop = stop + set.Cardinality()
+        }</span>
+
+        <span class="cov0" title="0">if start &lt; 0 || start &gt; set.Cardinality()-1 || stop &lt; 0 || start &gt; set.Cardinality()-1 </span><span class="cov0" title="0">{
+                return nil, errors.New("indices out of bounds")
+        }</span>
+
+        <span class="cov0" title="0">members := set.GetAll()
+        slices.SortFunc(members, func(a, b MemberParam) int </span><span class="cov0" title="0">{
+                return cmp.Compare(a.score, b.score)
+        }</span>)
+
+        <span class="cov0" title="0">deletedCount := 0
+
+        if start &lt; stop </span><span class="cov0" title="0">{
+                for i := start; i &lt;= stop; i++ </span><span class="cov0" title="0">{
+                        set.Remove(members[i].value)
+                        deletedCount += 1
+                }</span>
+        } else<span class="cov0" title="0"> {
+                for i := stop; i &lt;= start; i++ </span><span class="cov0" title="0">{
+                        set.Remove(members[i].value)
+                        deletedCount += 1
+                }</span>
+        }
+
+        <span class="cov0" title="0">return []byte(fmt.Sprintf(":%d\r\n\r\n", deletedCount)), nil</span>
+}
+
+func handleZREMRANGEBYLEX(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
+        if len(cmd) != 4 </span><span class="cov0" title="0">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov0" title="0">key := cmd[1]
+        minimum := cmd[2]
+        maximum := cmd[3]
+
+        if !server.KeyExists(key) </span><span class="cov0" title="0">{
+                return []byte("+(nil)\r\n\r\n"), nil
+        }</span>
+
+        <span class="cov0" title="0">_, err := server.KeyLock(ctx, key)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">defer server.KeyUnlock(key)
+
+        set, ok := server.GetValue(key).(*SortedSet)
+        if !ok </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("value at %s is not a sorted set", key)
+        }</span>
+
+        <span class="cov0" title="0">members := set.GetAll()
+
+        // Check if all the members have the same score. If not, return nil
+        for i := 0; i &lt; len(members)-1; i++ </span><span class="cov0" title="0">{
+                if members[i].score != members[i+1].score </span><span class="cov0" title="0">{
+                        return []byte("+(nil)\r\n\r\n"), nil
+                }</span>
+        }
+
+        <span class="cov0" title="0">deletedCount := 0
+
+        // All the members have the same score
+        for _, m := range members </span><span class="cov0" title="0">{
+                if slices.Contains([]int{1, 0}, compareLex(string(m.value), minimum)) &amp;&amp;
+                        slices.Contains([]int{-1, 0}, compareLex(string(m.value), maximum)) </span><span class="cov0" title="0">{
+                        set.Remove(m.value)
+                        deletedCount += 1
+                }</span>
+        }
+
+        <span class="cov0" title="0">return []byte(fmt.Sprintf(":%d\r\n\r\n", deletedCount)), nil</span>
+}
+
+func handleZRANGE(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
+        if len(cmd) &lt; 4 || len(cmd) &gt; 10 </span><span class="cov0" title="0">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov0" title="0">key := cmd[1]
+        policy := "byscore"
+        scoreStart := math.Inf(-1) // Lower bound if policy is "byscore"
+        scoreStop := math.Inf(1)   // Upper bound if policy is "byfloat"
+        lexStart := cmd[2]         // Lower bound if policy is "bylex"
+        lexStop := cmd[3]          // Upper bound if policy is "bylex"
+        offset := 0
+        count := -1
+
+        withscores := slices.ContainsFunc(cmd[4:], func(s string) bool </span><span class="cov0" title="0">{
+                return strings.EqualFold(s, "withscores")
+        }</span>)
+
+        <span class="cov0" title="0">reverse := slices.ContainsFunc(cmd[4:], func(s string) bool </span><span class="cov0" title="0">{
+                return strings.EqualFold(s, "rev")
+        }</span>)
+
+        <span class="cov0" title="0">if slices.ContainsFunc(cmd[4:], func(s string) bool </span><span class="cov0" title="0">{
+                return strings.EqualFold(s, "bylex")
+        }</span>) <span class="cov0" title="0">{
+                policy = "bylex"
+        }</span> else<span class="cov0" title="0"> {
+                // policy is "byscore" make sure start and stop are valid float values
+                fStart, err := strconv.ParseFloat(cmd[2], 64)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                <span class="cov0" title="0">scoreStart = fStart
+                fStop, err := strconv.ParseFloat(cmd[3], 64)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                <span class="cov0" title="0">scoreStop = fStop</span>
+        }
+
+        <span class="cov0" title="0">if slices.ContainsFunc(cmd[4:], func(s string) bool </span><span class="cov0" title="0">{
+                return strings.EqualFold(s, "limit")
+        }</span>) <span class="cov0" title="0">{
+                limitIdx := slices.IndexFunc(cmd[4:], func(s string) bool </span><span class="cov0" title="0">{
+                        return strings.EqualFold(s, "limit")
+                }</span>)
+                <span class="cov0" title="0">if limitIdx != -1 &amp;&amp; limitIdx &gt; len(cmd[4:])-3 </span><span class="cov0" title="0">{
+                        return nil, errors.New("limit should contain offset and count as integers")
+                }</span>
+                <span class="cov0" title="0">o, err := strconv.Atoi(cmd[4:][limitIdx+1])
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                <span class="cov0" title="0">if o &lt; 0 </span><span class="cov0" title="0">{
+                        return nil, errors.New("offset must be &gt;= 0")
+                }</span>
+                <span class="cov0" title="0">offset = o
+                c, err := strconv.Atoi(cmd[4:][limitIdx+2])
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                <span class="cov0" title="0">count = c</span>
+        }
+
+        <span class="cov0" title="0">if !server.KeyExists(key) </span><span class="cov0" title="0">{
+                return []byte("+(nil)\r\n\r\n"), nil
+        }</span>
+
+        <span class="cov0" title="0">_, err := server.KeyRLock(ctx, key)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">defer server.KeyRUnlock(key)
+
+        set, ok := server.GetValue(key).(*SortedSet)
+        if !ok </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("value at %s is not a sorted set", key)
+        }</span>
+
+        <span class="cov0" title="0">if offset &gt; set.Cardinality() </span><span class="cov0" title="0">{
+                return []byte("*0\r\n\r\n"), nil
+        }</span>
+        <span class="cov0" title="0">if count &lt; 0 </span><span class="cov0" title="0">{
+                count = set.Cardinality() - offset
+        }</span>
+
+        <span class="cov0" title="0">members := set.GetAll()
+        if strings.EqualFold(policy, "byscore") </span><span class="cov0" title="0">{
+                slices.SortFunc(members, func(a, b MemberParam) int </span><span class="cov0" title="0">{
+                        // Do a score sort
+                        if reverse </span><span class="cov0" title="0">{
+                                return cmp.Compare(b.score, a.score)
+                        }</span>
+                        <span class="cov0" title="0">return cmp.Compare(a.score, b.score)</span>
+                })
+        }
+        <span class="cov0" title="0">if strings.EqualFold(policy, "bylex") </span><span class="cov0" title="0">{
+                // If policy is BYLEX, all the elements must have the same score
+                for i := 0; i &lt; len(members)-1; i++ </span><span class="cov0" title="0">{
+                        if members[i].score != members[i+1].score </span><span class="cov0" title="0">{
+                                return []byte("*0\r\n\r\n"), nil
+                        }</span>
+                }
+                <span class="cov0" title="0">slices.SortFunc(members, func(a, b MemberParam) int </span><span class="cov0" title="0">{
+                        if reverse </span><span class="cov0" title="0">{
+                                return compareLex(string(b.value), string(a.value))
+                        }</span>
+                        <span class="cov0" title="0">return compareLex(string(a.value), string(b.value))</span>
+                })
+        }
+
+        <span class="cov0" title="0">var resultMembers []MemberParam
+
+        for i := offset; i &lt;= count; i++ </span><span class="cov0" title="0">{
+                if i &gt;= len(members) </span><span class="cov0" title="0">{
+                        break</span>
+                }
+                <span class="cov0" title="0">if strings.EqualFold(policy, "byscore") </span><span class="cov0" title="0">{
+                        if members[i].score &gt;= Score(scoreStart) &amp;&amp; members[i].score &lt;= Score(scoreStop) </span><span class="cov0" title="0">{
+                                resultMembers = append(resultMembers, members[i])
+                        }</span>
+                        <span class="cov0" title="0">continue</span>
+                }
+                <span class="cov0" title="0">if slices.Contains([]int{1, 0}, compareLex(string(members[i].value), lexStart)) &amp;&amp;
+                        slices.Contains([]int{-1, 0}, compareLex(string(members[i].value), lexStop)) </span><span class="cov0" title="0">{
+                        resultMembers = append(resultMembers, members[i])
+                }</span>
+        }
+
+        <span class="cov0" title="0">res := fmt.Sprintf("*%d", len(resultMembers))
+        if len(resultMembers) == 0 </span><span class="cov0" title="0">{
+                res += "\r\n\r\n"
+        }</span>
+        <span class="cov0" title="0">for i, m := range resultMembers </span><span class="cov0" title="0">{
+                if withscores </span><span class="cov0" title="0">{
+                        score := strconv.FormatFloat(float64(m.score), 'f', -1, 64)
+                        s := fmt.Sprintf("%s %s", m.value, score)
+                        res += fmt.Sprintf("\r\n$%d\r\n%s", len(s), s)
+                }</span> else<span class="cov0" title="0"> {
+                        res += fmt.Sprintf("\r\n$%d\r\n%s", len(m.value), m.value)
+                }</span>
+                <span class="cov0" title="0">if i == len(resultMembers)-1 </span><span class="cov0" title="0">{
+                        res += "\r\n\r\n"
+                }</span>
+        }
+
+        <span class="cov0" title="0">return []byte(res), nil</span>
+}
+
+func handleZRANGESTORE(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
+        if len(cmd) &lt; 5 || len(cmd) &gt; 11 </span><span class="cov0" title="0">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov0" title="0">destination := cmd[1]
+        source := cmd[2]
+        policy := "byscore"
+        scoreStart := math.Inf(-1) // Lower bound if policy is "byscore"
+        scoreStop := math.Inf(1)   // Upper bound if policy is "byfloat"
+        lexStart := cmd[3]         // Lower bound if policy is "bylex"
+        lexStop := cmd[4]          // Upper bound if policy is "bylex"
+        offset := 0
+        count := -1
+
+        reverse := slices.ContainsFunc(cmd[5:], func(s string) bool </span><span class="cov0" title="0">{
+                return strings.EqualFold(s, "rev")
+        }</span>)
+
+        <span class="cov0" title="0">if slices.ContainsFunc(cmd[5:], func(s string) bool </span><span class="cov0" title="0">{
+                return strings.EqualFold(s, "bylex")
+        }</span>) <span class="cov0" title="0">{
+                policy = "bylex"
+        }</span> else<span class="cov0" title="0"> {
+                // policy is "byscore" make sure start and stop are valid float values
+                fStart, err := strconv.ParseFloat(cmd[3], 64)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                <span class="cov0" title="0">scoreStart = fStart
+                fStop, err := strconv.ParseFloat(cmd[4], 64)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                <span class="cov0" title="0">scoreStop = fStop</span>
+        }
+
+        <span class="cov0" title="0">if slices.ContainsFunc(cmd[5:], func(s string) bool </span><span class="cov0" title="0">{
+                return strings.EqualFold(s, "limit")
+        }</span>) <span class="cov0" title="0">{
+                limitIdx := slices.IndexFunc(cmd[5:], func(s string) bool </span><span class="cov0" title="0">{
+                        return strings.EqualFold(s, "limit")
+                }</span>)
+                <span class="cov0" title="0">if limitIdx != -1 &amp;&amp; limitIdx &gt; len(cmd[5:])-3 </span><span class="cov0" title="0">{
+                        return nil, errors.New("limit should contain offset and count as integers")
+                }</span>
+                <span class="cov0" title="0">o, err := strconv.Atoi(cmd[5:][limitIdx+1])
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                <span class="cov0" title="0">offset = o
+                c, err := strconv.Atoi(cmd[5:][limitIdx+2])
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                <span class="cov0" title="0">count = c</span>
+        }
+
+        <span class="cov0" title="0">if !server.KeyExists(source) </span><span class="cov0" title="0">{
+                return []byte("+(nil)\r\n\r\n"), nil
+        }</span>
+
+        <span class="cov0" title="0">_, err := server.KeyRLock(ctx, source)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">defer server.KeyRUnlock(source)
+
+        set, ok := server.GetValue(source).(*SortedSet)
+        if !ok </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("value at %s is not a sorted set", source)
+        }</span>
+
+        <span class="cov0" title="0">if offset &gt; set.Cardinality() </span><span class="cov0" title="0">{
+                return []byte("*0\r\n\r\n"), nil
+        }</span>
+        <span class="cov0" title="0">if count &lt; 0 </span><span class="cov0" title="0">{
+                count = set.Cardinality() - offset
+        }</span>
+
+        <span class="cov0" title="0">members := set.GetAll()
+        if strings.EqualFold(policy, "byscore") </span><span class="cov0" title="0">{
+                slices.SortFunc(members, func(a, b MemberParam) int </span><span class="cov0" title="0">{
+                        // Do a score sort
+                        if reverse </span><span class="cov0" title="0">{
+                                return cmp.Compare(b.score, a.score)
+                        }</span>
+                        <span class="cov0" title="0">return cmp.Compare(a.score, b.score)</span>
+                })
+        }
+        <span class="cov0" title="0">if strings.EqualFold(policy, "bylex") </span><span class="cov0" title="0">{
+                // If policy is BYLEX, all the elements must have the same score
+                for i := 0; i &lt; len(members)-1; i++ </span><span class="cov0" title="0">{
+                        if members[i].score != members[i+1].score </span><span class="cov0" title="0">{
+                                return []byte("*0\r\n\r\n"), nil
+                        }</span>
+                }
+                <span class="cov0" title="0">slices.SortFunc(members, func(a, b MemberParam) int </span><span class="cov0" title="0">{
+                        if reverse </span><span class="cov0" title="0">{
+                                return compareLex(string(b.value), string(a.value))
+                        }</span>
+                        <span class="cov0" title="0">return compareLex(string(a.value), string(b.value))</span>
+                })
+        }
+
+        <span class="cov0" title="0">var resultMembers []MemberParam
+
+        for i := offset; i &lt;= count; i++ </span><span class="cov0" title="0">{
+                if i &gt;= len(members) </span><span class="cov0" title="0">{
+                        break</span>
+                }
+                <span class="cov0" title="0">if strings.EqualFold(policy, "byscore") </span><span class="cov0" title="0">{
+                        if members[i].score &gt;= Score(scoreStart) &amp;&amp; members[i].score &lt;= Score(scoreStop) </span><span class="cov0" title="0">{
+                                resultMembers = append(resultMembers, members[i])
+                        }</span>
+                        <span class="cov0" title="0">continue</span>
+                }
+                <span class="cov0" title="0">if slices.Contains([]int{1, 0}, compareLex(string(members[i].value), lexStart)) &amp;&amp;
+                        slices.Contains([]int{-1, 0}, compareLex(string(members[i].value), lexStop)) </span><span class="cov0" title="0">{
+                        resultMembers = append(resultMembers, members[i])
+                }</span>
+        }
+
+        <span class="cov0" title="0">newSortedSet := NewSortedSet(resultMembers)
+
+        if server.KeyExists(destination) </span><span class="cov0" title="0">{
+                _, err := server.KeyLock(ctx, destination)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+        } else<span class="cov0" title="0"> {
+                _, err := server.CreateKeyAndLock(ctx, destination)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+        }
+        <span class="cov0" title="0">defer server.KeyUnlock(destination)
+
+        server.SetValue(ctx, destination, newSortedSet)
+
+        return []byte(fmt.Sprintf(":%d\r\n\r\n", newSortedSet.Cardinality())), nil</span>
+}
+
+func handleZUNION(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
+        if len(cmd) &lt; 2 </span><span class="cov0" title="0">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov0" title="0">keys, weights, aggregate, withscores, err := extractKeysWeightsAggregateWithScores(cmd)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        <span class="cov0" title="0">locks := make(map[string]bool)
+        defer func() </span><span class="cov0" title="0">{
+                for key, locked := range locks </span><span class="cov0" title="0">{
+                        if locked </span><span class="cov0" title="0">{
+                                server.KeyRUnlock(key)
+                        }</span>
+                }
+        }()
+
+        <span class="cov0" title="0">var sets []*SortedSet
+
+        for _, key := range keys </span><span class="cov0" title="0">{
+                if server.KeyExists(key) </span><span class="cov0" title="0">{
+                        _, err := server.KeyRLock(ctx, key)
+                        if err != nil </span><span class="cov0" title="0">{
+                                return nil, err
+                        }</span>
+                        <span class="cov0" title="0">locks[key] = true
+                        set, ok := server.GetValue(key).(*SortedSet)
+                        if !ok </span><span class="cov0" title="0">{
+                                return nil, fmt.Errorf("value at key %s is not a sorted set", key)
+                        }</span>
+                        <span class="cov0" title="0">sets = append(sets, set)</span>
+                }
+        }
+
+        <span class="cov0" title="0">var union *SortedSet
+
+        if len(sets) &gt; 1 </span><span class="cov0" title="0">{
+                union, err = sets[0].Union(sets[1:], weights, aggregate)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+        } else<span class="cov0" title="0"> if len(sets) == 1 </span><span class="cov0" title="0">{
+                union = sets[0]
+        }</span> else<span class="cov0" title="0"> {
+                return nil, errors.New("no sorted sets to form union")
+        }</span>
+
+        <span class="cov0" title="0">res := fmt.Sprintf("*%d", union.Cardinality())
+        for i, m := range union.GetAll() </span><span class="cov0" title="0">{
+                if withscores </span><span class="cov0" title="0">{
+                        s := fmt.Sprintf("%s %f", m.value, m.score)
+                        res += fmt.Sprintf("\r\n$%d\r\n%s", len(s), s)
+                }</span> else<span class="cov0" title="0"> {
+                        res += fmt.Sprintf("\r\n+%s", m.value)
+                }</span>
+                <span class="cov0" title="0">if i == union.Cardinality()-1 </span><span class="cov0" title="0">{
+                        res += "\r\n\r\n"
+                }</span>
+        }
+
+        <span class="cov0" title="0">return []byte(res), nil</span>
+}
+
+func handleZUNIONSTORE(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
+        if len(cmd) &lt; 3 </span><span class="cov0" title="0">{
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+        }</span>
+
+        <span class="cov0" title="0">destination := cmd[1]
+
+        // Remove destination key from list of keys
+        cmd = slices.DeleteFunc(cmd, func(s string) bool </span><span class="cov0" title="0">{
+                return s == destination
+        }</span>)
+
+        <span class="cov0" title="0">keys, weights, aggregate, _, err := extractKeysWeightsAggregateWithScores(cmd)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        <span class="cov0" title="0">locks := make(map[string]bool)
+        defer func() </span><span class="cov0" title="0">{
+                for key, locked := range locks </span><span class="cov0" title="0">{
+                        if locked </span><span class="cov0" title="0">{
+                                server.KeyRUnlock(key)
+                        }</span>
+                }
+        }()
+
+        <span class="cov0" title="0">var sets []*SortedSet
+
+        for _, key := range keys </span><span class="cov0" title="0">{
+                if server.KeyExists(key) </span><span class="cov0" title="0">{
+                        _, err := server.KeyRLock(ctx, key)
+                        if err != nil </span><span class="cov0" title="0">{
+                                return nil, err
+                        }</span>
+                        <span class="cov0" title="0">locks[key] = true
+                        set, ok := server.GetValue(key).(*SortedSet)
+                        if !ok </span><span class="cov0" title="0">{
+                                return nil, fmt.Errorf("value at %s is not a sorted set", key)
+                        }</span>
+                        <span class="cov0" title="0">sets = append(sets, set)</span>
+                }
+        }
+
+        <span class="cov0" title="0">var union *SortedSet
+
+        if len(sets) &gt; 1 </span><span class="cov0" title="0">{
+                union, err = sets[0].Union(sets[1:], weights, aggregate)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+        } else<span class="cov0" title="0"> if len(sets) == 1 </span><span class="cov0" title="0">{
+                union = sets[0]
+        }</span> else<span class="cov0" title="0"> {
+                return nil, errors.New("no sorted sets to form union")
+        }</span>
+
+        <span class="cov0" title="0">if server.KeyExists(destination) </span><span class="cov0" title="0">{
+                if _, err := server.KeyLock(ctx, destination); err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+        } else<span class="cov0" title="0"> {
+                if _, err := server.CreateKeyAndLock(ctx, destination); err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+        }
+        <span class="cov0" title="0">defer server.KeyUnlock(destination)
+
+        server.SetValue(ctx, destination, union)
+
+        return []byte(fmt.Sprintf(":%d\r\n\r\n", union.Cardinality())), nil</span>
+}
+
+func Commands() []utils.Command <span class="cov0" title="0">{
+        return []utils.Command{
+                {
+                        Command:    "zadd",
+                        Categories: []string{utils.SortedSetCategory, utils.WriteCategory, utils.FastCategory},
+                        Description: `(ZADD key [NX | XX] [GT | LT] [CH] [INCR] score member [score member...])
+Adds all the specified members with the specified scores to the sorted set at the key`,
+                        Sync: true,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) </span><span class="cov0" title="0">{
+                                if len(cmd) &lt; 4 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return cmd[1:2], nil</span>
+                        },
+                        HandlerFunc: handleZADD,
+                },
+                {
+                        Command:     "zcard",
+                        Categories:  []string{utils.SortedSetCategory, utils.ReadCategory, utils.SlowCategory},
+                        Description: `(ZCARD key) Returns the set cardinality of the sorted set at key.`,
+                        Sync:        false,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) != 2 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return cmd[1:], nil</span>
+                        },
+                        HandlerFunc: handleZCARD,
+                },
+                {
+                        Command:    "zcount",
+                        Categories: []string{utils.SortedSetCategory, utils.ReadCategory, utils.SlowCategory},
+                        Description: `(ZCOUNT key min max) 
+Returns the number of elements in the sorted set key with scores in the range of min and max.`,
+                        Sync: false,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) != 4 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return cmd[1:2], nil</span>
+                        },
+                        HandlerFunc: handleZCOUNT,
+                },
+                {
+                        Command:    "zdiff",
+                        Categories: []string{utils.SortedSetCategory, utils.ReadCategory, utils.SlowCategory},
+                        Description: `(ZDIFF key [key...] [WITHSCORES]) 
+Computes the difference between all the sorted sets specifies in the list of keys and returns the result.`,
+                        Sync: false,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) &lt; 2 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">keys := utils.Filter(cmd[1:], func(elem string) bool </span><span class="cov0" title="0">{
+                                        return !strings.EqualFold(elem, "WITHSCORES")
+                                }</span>)
+                                <span class="cov0" title="0">return keys, nil</span>
+                        },
+                        HandlerFunc: handleZDIFF,
+                },
+                {
+                        Command:    "zdiffstore",
+                        Categories: []string{utils.SortedSetCategory, utils.WriteCategory, utils.SlowCategory},
+                        Description: `(ZDIFFSTORE destination key [key...]). 
+Computes the difference between all the sorted sets specifies in the list of keys. Stores the result in destination.`,
+                        Sync: true,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) &lt; 3 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return cmd[2:], nil</span>
+                        },
+                        HandlerFunc: handleZDIFFSTORE,
+                },
+                {
+                        Command:    "zincrby",
+                        Categories: []string{utils.SortedSetCategory, utils.WriteCategory, utils.FastCategory},
+                        Description: `(ZINCRBY key increment member). 
+Increments the score of the specified sorted set's member by the increment. If the member does not exist, it is created.
+If the key does not exist, it is created with new sorted set and the member added with the increment as its score.`,
+                        Sync: true,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) != 4 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return cmd[1:2], nil</span>
+                        },
+                        HandlerFunc: handleZINCRBY,
+                },
+                {
+                        Command:    "zinter",
+                        Categories: []string{utils.SortedSetCategory, utils.ReadCategory, utils.SlowCategory},
+                        Description: `(ZINTER key [key ...] [WEIGHTS weight [weight ...]] [AGGREGATE &lt;SUM | MIN | MAX&gt;] [WITHSCORES]).
+Computes the intersection of the sets in the keys, with weights, aggregate and scores`,
+                        Sync: false,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) &lt; 2 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">endIdx := slices.IndexFunc(cmd[1:], func(s string) bool </span><span class="cov0" title="0">{
+                                        if strings.EqualFold(s, "WEIGHTS") ||
+                                                strings.EqualFold(s, "AGGREGATE") ||
+                                                strings.EqualFold(s, "WITHSCORES") </span><span class="cov0" title="0">{
+                                                return true
+                                        }</span>
+                                        <span class="cov0" title="0">return false</span>
+                                })
+                                <span class="cov0" title="0">if endIdx == -1 </span><span class="cov0" title="0">{
+                                        return cmd[1:], nil
+                                }</span>
+                                <span class="cov0" title="0">if endIdx &gt;= 1 </span><span class="cov0" title="0">{
+                                        return cmd[1 : endIdx+1], nil
+                                }</span>
+                                <span class="cov0" title="0">return nil, errors.New(utils.WRONG_ARGS_RESPONSE)</span>
+                        },
+                        HandlerFunc: handleZINTER,
+                },
+                {
+                        Command:    "zinterstore",
+                        Categories: []string{utils.SortedSetCategory, utils.WriteCategory, utils.SlowCategory},
+                        Description: `
+(ZINTERSTORE destination key [key ...] [WEIGHTS weight [weight ...]] [AGGREGATE &lt;SUM | MIN | MAX&gt;] [WITHSCORES]).
+Computes the intersection of the sets in the keys, with weights, aggregate and scores. The result is stored in destination.`,
+                        Sync: true,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) &lt; 2 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">endIdx := slices.IndexFunc(cmd[1:], func(s string) bool </span><span class="cov0" title="0">{
+                                        if strings.EqualFold(s, "WEIGHTS") ||
+                                                strings.EqualFold(s, "AGGREGATE") ||
+                                                strings.EqualFold(s, "WITHSCORES") </span><span class="cov0" title="0">{
+                                                return true
+                                        }</span>
+                                        <span class="cov0" title="0">return false</span>
+                                })
+                                <span class="cov0" title="0">if endIdx == -1 </span><span class="cov0" title="0">{
+                                        return cmd[1:], nil
+                                }</span>
+                                <span class="cov0" title="0">if endIdx &gt;= 2 </span><span class="cov0" title="0">{
+                                        return cmd[1:endIdx], nil
+                                }</span>
+                                <span class="cov0" title="0">return nil, errors.New(utils.WRONG_ARGS_RESPONSE)</span>
+                        },
+                        HandlerFunc: handleZINTERSTORE,
+                },
+                {
+                        Command:    "zmpop",
+                        Categories: []string{utils.SortedSetCategory, utils.WriteCategory, utils.SlowCategory},
+                        Description: `(ZMPOP key [key ...] &lt;MIN | MAX&gt; [COUNT count])
+Pop a 'count' elements from sorted set. MIN or MAX determines whether to pop elements with the lowest or highest scores
+respectively.`,
+                        Sync: true,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) &lt; 2 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">endIdx := slices.IndexFunc(cmd, func(s string) bool </span><span class="cov0" title="0">{
+                                        return slices.Contains([]string{"MIN", "MAX", "COUNT"}, strings.ToUpper(s))
+                                }</span>)
+                                <span class="cov0" title="0">if endIdx == -1 </span><span class="cov0" title="0">{
+                                        return cmd[1:], nil
+                                }</span>
+                                <span class="cov0" title="0">if endIdx &gt;= 2 </span><span class="cov0" title="0">{
+                                        return cmd[1:endIdx], nil
+                                }</span>
+                                <span class="cov0" title="0">return nil, errors.New(utils.WRONG_ARGS_RESPONSE)</span>
+                        },
+                        HandlerFunc: handleZMPOP,
+                },
+                {
+                        Command:    "zmscore",
+                        Categories: []string{utils.SortedSetCategory, utils.ReadCategory, utils.FastCategory},
+                        Description: `(ZMSCORE key member [member ...])
+Returns the associated scores of the specified member in the sorted set. 
+Returns nil for members that do not exist in the set`,
+                        Sync: false,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) &lt; 3 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return cmd[1:2], nil</span>
+                        },
+                        HandlerFunc: handleZMSCORE,
+                },
+                {
+                        Command:    "zpopmax",
+                        Categories: []string{utils.SortedSetCategory, utils.WriteCategory, utils.SlowCategory},
+                        Description: `(ZPOPMAX key [count])
+Removes and returns 'count' number of members in the sorted set with the highest scores. Default count is 1.`,
+                        Sync: true,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) &lt; 2 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return cmd[1:2], nil</span>
+                        },
+                        HandlerFunc: handleZPOP,
+                },
+                {
+                        Command:    "zpopmin",
+                        Categories: []string{utils.SortedSetCategory, utils.WriteCategory, utils.SlowCategory},
+                        Description: `(ZPOPMIN key [count])
+Removes and returns 'count' number of members in the sorted set with the lowest scores. Default count is 1.`,
+                        Sync: true,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) &lt; 2 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return []string{cmd[1]}, nil</span>
+                        },
+                        HandlerFunc: handleZPOP,
+                },
+                {
+                        Command:    "zrandmember",
+                        Categories: []string{utils.SortedSetCategory, utils.ReadCategory, utils.SlowCategory},
+                        Description: `(ZRANDMEMBER key [count [WITHSCORES]])
+Return a list of length equivalent to count containing random members of the sorted set.
+If count is negative, repeated elements are allowed. If count is positive, the returned elements will be distinct.
+WITHSCORES modifies the result to include scores in the result.`,
+                        Sync: false,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) &lt; 2 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return cmd[1:2], nil</span>
+                        },
+                        HandlerFunc: handleZRANDMEMBER,
+                },
+                {
+                        Command:    "zrank",
+                        Categories: []string{utils.SortedSetCategory, utils.ReadCategory, utils.SlowCategory},
+                        Description: `(ZRANK key member [WITHSCORE])
+Returns the rank of the specified member in the sorted set. WITHSCORE modifies the result to also return the score.`,
+                        Sync: false,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) &lt; 3 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return cmd[1:2], nil</span>
+                        },
+                        HandlerFunc: handleZRANK,
+                },
+                {
+                        Command:     "zrem",
+                        Categories:  []string{utils.SortedSetCategory, utils.WriteCategory, utils.FastCategory},
+                        Description: `(ZREM key member [member ...]) Removes the listed members from the sorted set.`,
+                        Sync:        true,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) &lt; 3 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return cmd[1:2], nil</span>
+                        },
+                        HandlerFunc: handleZREM,
+                },
+                {
+                        Command:    "zrevrank",
+                        Categories: []string{utils.SortedSetCategory, utils.ReadCategory, utils.SlowCategory},
+                        Description: `(ZREVRANK key member [WITHSCORE])
+Returns the rank of the member in the sorted set. WITHSCORE modifies the result to include the score.`,
+                        Sync: false,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) &lt; 3 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return cmd[1:2], nil</span>
+                        },
+                        HandlerFunc: handleZRANK,
+                },
+                {
+                        Command:     "zscore",
+                        Categories:  []string{utils.SortedSetCategory, utils.ReadCategory, utils.FastCategory},
+                        Description: `(ZSCORE key member) Returns the score of the member in the sorted set.`,
+                        Sync:        false,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) != 3 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return cmd[1:2], nil</span>
+                        },
+                        HandlerFunc: handleZSCORE,
+                },
+                {
+                        Command:     "zremrangebylex",
+                        Categories:  []string{utils.SortedSetCategory, utils.WriteCategory, utils.SlowCategory},
+                        Description: `(ZREMRANGEBYLEX key min max) Removes the elements in the lexicographical range between min and max`,
+                        Sync:        true,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) != 4 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return cmd[1:2], nil</span>
+                        },
+                        HandlerFunc: handleZREMRANGEBYLEX,
+                },
+                {
+                        Command:    "zremrangebyrank",
+                        Categories: []string{utils.SortedSetCategory, utils.WriteCategory, utils.SlowCategory},
+                        Description: `(ZREMRANGEBYRANK key start stop) Removes the elements in the rank range between start and stop.
+The elements are ordered from lowest score to highest score`,
+                        Sync: true,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) != 4 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return cmd[1:2], nil</span>
+                        },
+                        HandlerFunc: handleZREMRANGEBYRANK,
+                },
+                {
+                        Command:     "zremrangebyscore",
+                        Categories:  []string{utils.SortedSetCategory, utils.WriteCategory, utils.SlowCategory},
+                        Description: `(ZREMRANGEBYSCORE key min max) Removes the elements whose scores are in the range between min and max`,
+                        Sync:        true,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) != 4 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return cmd[1:2], nil</span>
+                        },
+                        HandlerFunc: handleZREMRANGEBYSCORE,
+                },
+                {
+                        Command:    "zlexcount",
+                        Categories: []string{utils.SortedSetCategory, utils.ReadCategory, utils.SlowCategory},
+                        Description: `(ZLEXCOUNT key min max) Returns the number of elements in within the sorted set within the 
+lexicographical range between min and max`,
+                        Sync: false,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) != 4 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return cmd[1:2], nil</span>
+                        },
+                        HandlerFunc: handleZLEXCOUNT,
+                },
+                {
+                        Command:    "zrange",
+                        Categories: []string{utils.SortedSetCategory, utils.ReadCategory, utils.SlowCategory},
+                        Description: `(ZRANGE key start stop [BYSCORE | BYLEX] [REV] [LIMIT offset count]
+  [WITHSCORES]) Returns the range of elements in the sorted set`,
+                        Sync: false,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) &lt; 4 || len(cmd) &gt; 10 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return cmd[1:2], nil</span>
+                        },
+                        HandlerFunc: handleZRANGE,
+                },
+                {
+                        Command:    "zrangestore",
+                        Categories: []string{utils.SortedSetCategory, utils.WriteCategory, utils.SlowCategory},
+                        Description: `ZRANGE destination source start stop [BYSCORE | BYLEX] [REV] [LIMIT offset count]
+  [WITHSCORES] Retrieve the range of elements in the sorted set and store it in destination`,
+                        Sync: true,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                if len(cmd) &lt; 5 || len(cmd) &gt; 11 </span><span class="cov0" title="0">{
+                                        return nil, errors.New(utils.WRONG_ARGS_RESPONSE)
+                                }</span>
+                                <span class="cov0" title="0">return cmd[1:3], nil</span>
+                        },
+                        HandlerFunc: handleZRANGESTORE,
+                },
+                {
+                        Command:    "zunion",
+                        Categories: []string{utils.SortedSetCategory, utils.ReadCategory, utils.SlowCategory},
+                        Description: `(ZUNION key [key ...] [WEIGHTS weight [weight ...]]
+[AGGREGATE &lt;SUM | MIN | MAX&gt;] [WITHSCORES]) Return the union of the sorted sets in keys. The scores of each member of 
+a sorted set are multiplied by the corresponding weight in WEIGHTS. Aggregate determines how the scores are combined.
+WITHSCORES option determines wether to return the result with scores included`,
+                        Sync: false,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                keys, _, _, _, err := extractKeysWeightsAggregateWithScores(cmd)
+                                if err != nil </span><span class="cov0" title="0">{
+                                        return nil, err
+                                }</span>
+                                <span class="cov0" title="0">return keys, nil</span>
+                        },
+                        HandlerFunc: handleZUNION,
+                },
+                {
+                        Command:    "zunionstore",
+                        Categories: []string{utils.SortedSetCategory, utils.WriteCategory, utils.SlowCategory},
+                        Description: `(ZUNION destination key [key ...] [WEIGHTS weight [weight ...]]
+[AGGREGATE &lt;SUM | MIN | MAX&gt;] [WITHSCORES]) Return the union of the sorted sets in keys. The scores of each member of 
+a sorted set are multiplied by the corresponding weight in WEIGHTS. Aggregate determines how the scores are combined.
+The resulting union is stores at destination`,
+                        Sync: true,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                keys, _, _, _, err := extractKeysWeightsAggregateWithScores(cmd)
+                                if err != nil </span><span class="cov0" title="0">{
+                                        return nil, err
+                                }</span>
+                                <span class="cov0" title="0">return keys, nil</span>
+                        },
+                        HandlerFunc: handleZUNIONSTORE,
+                },
+        }
+}
+</pre>
+		
+		<pre class="file" id="file12" style="display: none">package sorted_set
+
+import (
+        "cmp"
+        "errors"
+        "fmt"
+        "github.com/echovault/echovault/src/utils"
+        "math"
+        "math/rand"
+        "slices"
+        "strings"
+)
+
+type Value string
+
+type Score float64
+
+// MemberObject is the shape of the object as it's stored in the map that represents the set
+type MemberObject struct {
+        value  Value
+        score  Score
+        exists bool
+}
+
+// MemberParam is the shape of the object passed as a parameter to NewSortedSet and the Add method
+type MemberParam struct {
+        value Value
+        score Score
+}
+
+type SortedSet struct {
+        members map[Value]MemberObject
+}
+
+func NewSortedSet(members []MemberParam) *SortedSet <span class="cov0" title="0">{
+        s := &amp;SortedSet{
+                members: make(map[Value]MemberObject),
+        }
+        for _, m := range members </span><span class="cov0" title="0">{
+                s.members[m.value] = MemberObject{
+                        value:  m.value,
+                        score:  m.score,
+                        exists: true,
+                }
+        }</span>
+        <span class="cov0" title="0">return s</span>
+}
+
+func (set *SortedSet) Contains(m Value) bool <span class="cov0" title="0">{
+        return set.members[m].exists
+}</span>
+
+func (set *SortedSet) Get(v Value) MemberObject <span class="cov0" title="0">{
+        return set.members[v]
+}</span>
+
+func (set *SortedSet) GetRandom(count int) []MemberParam <span class="cov0" title="0">{
+        var res []MemberParam
+
+        members := set.GetAll()
+
+        if utils.AbsInt(count) &gt;= len(members) </span><span class="cov0" title="0">{
+                return members
+        }</span>
+
+        <span class="cov0" title="0">var n int
+
+        if count &lt; 0 </span><span class="cov0" title="0">{
+                // If count is negative, allow repeat numbers
+                for i := 0; i &lt; utils.AbsInt(count); i++ </span><span class="cov0" title="0">{
+                        n = rand.Intn(len(members))
+                        res = append(res, members[n])
+                }</span>
+        } else<span class="cov0" title="0"> {
+                // If count is positive only allow unique values
+                for i := 0; i &lt; utils.AbsInt(count); </span><span class="cov0" title="0">{
+                        n = rand.Intn(len(members))
+                        if !slices.ContainsFunc(res, func(m MemberParam) bool </span><span class="cov0" title="0">{
+                                return m.value == members[n].value
+                        }</span>) <span class="cov0" title="0">{
+                                res = append(res, members[n])
+                                slices.DeleteFunc(members, func(m MemberParam) bool </span><span class="cov0" title="0">{
+                                        return m.value == members[n].value
+                                }</span>)
+                                <span class="cov0" title="0">i++</span>
+                        }
+                }
+        }
+
+        <span class="cov0" title="0">return res</span>
+}
+
+func (set *SortedSet) GetAll() []MemberParam <span class="cov0" title="0">{
+        var res []MemberParam
+        for k, v := range set.members </span><span class="cov0" title="0">{
+                res = append(res, MemberParam{
+                        value: k,
+                        score: v.score,
+                })
+        }</span>
+        <span class="cov0" title="0">return res</span>
+}
+
+func (set *SortedSet) Cardinality() int <span class="cov0" title="0">{
+        return len(set.GetAll())
+}</span>
+
+func (set *SortedSet) AddOrUpdate(
+        members []MemberParam, updatePolicy interface{}, comparison interface{}, changed interface{}, incr interface{},
+) (int, error) <span class="cov0" title="0">{
+        policy, err := validateUpdatePolicy(updatePolicy)
+        if err != nil </span><span class="cov0" title="0">{
+                return 0, err
+        }</span>
+        <span class="cov0" title="0">comp, err := validateComparison(comparison)
+        if err != nil </span><span class="cov0" title="0">{
+                return 0, err
+        }</span>
+        <span class="cov0" title="0">ch, err := validateChanged(changed)
+        if err != nil </span><span class="cov0" title="0">{
+                return 0, err
+        }</span>
+        <span class="cov0" title="0">inc, err := validateIncr(incr)
+        if err != nil </span><span class="cov0" title="0">{
+                return 0, err
+        }</span>
+        <span class="cov0" title="0">if strings.EqualFold(policy, "nx") &amp;&amp; comp != "" </span><span class="cov0" title="0">{
+                return 0, errors.New("cannot use GT or LT when update policy is NX")
+        }</span>
+        <span class="cov0" title="0">if strings.EqualFold(inc, "incr") &amp;&amp; len(members) != 1 </span><span class="cov0" title="0">{
+                return 0, errors.New("INCR can only be used with one member/score pair")
+        }</span>
+
+        <span class="cov0" title="0">count := 0
+
+        if strings.EqualFold(inc, "incr") </span><span class="cov0" title="0">{
+                for _, m := range members </span><span class="cov0" title="0">{
+                        if !set.Contains(m.value) </span><span class="cov0" title="0">{
+                                return count, fmt.Errorf("cannot increment member %s as it does not exist in the sorted set", m.value)
+                        }</span>
+                        <span class="cov0" title="0">if slices.Contains([]Score{Score(math.Inf(-1)), Score(math.Inf(1))}, set.members[m.value].score) </span><span class="cov0" title="0">{
+                                return count, errors.New("cannot increment -inf or +inf")
+                        }</span>
+                        <span class="cov0" title="0">set.members[m.value] = MemberObject{
+                                value:  m.value,
+                                score:  set.members[m.value].score + m.score,
+                                exists: true,
+                        }
+                        if strings.EqualFold(ch, "ch") </span><span class="cov0" title="0">{
+                                count += 1
+                        }</span>
+                }
+                <span class="cov0" title="0">return count, nil</span>
+        }
+
+        <span class="cov0" title="0">for _, m := range members </span><span class="cov0" title="0">{
+                if strings.EqualFold(policy, "xx") </span><span class="cov0" title="0">{
+                        // Only update existing elements, do not add new elements
+                        if set.Contains(m.value) </span><span class="cov0" title="0">{
+                                set.members[m.value] = MemberObject{
+                                        value:  m.value,
+                                        score:  compareScores(set.members[m.value].score, m.score, comp),
+                                        exists: true,
+                                }
+                                if strings.EqualFold(ch, "ch") </span><span class="cov0" title="0">{
+                                        count += 1
+                                }</span>
+                        }
+                        <span class="cov0" title="0">continue</span>
+                }
+                <span class="cov0" title="0">if strings.EqualFold(policy, "nx") </span><span class="cov0" title="0">{
+                        // Only add new elements, do not update existing elements
+                        if !set.Contains(m.value) </span><span class="cov0" title="0">{
+                                set.members[m.value] = MemberObject{
+                                        value:  m.value,
+                                        score:  m.score,
+                                        exists: true,
+                                }
+                                count += 1
+                        }</span>
+                        <span class="cov0" title="0">continue</span>
+                }
+                // Policy not specified, just set the elements and scores
+                <span class="cov0" title="0">if set.members[m.value].score != m.score || !set.members[m.value].exists </span><span class="cov0" title="0">{
+                        count += 1
+                }</span>
+                <span class="cov0" title="0">set.members[m.value] = MemberObject{
+                        value:  m.value,
+                        score:  compareScores(set.members[m.value].score, m.score, comp),
+                        exists: true,
+                }</span>
+        }
+        <span class="cov0" title="0">return count, nil</span>
+}
+
+func (set *SortedSet) Remove(v Value) bool <span class="cov0" title="0">{
+        if set.Contains(v) </span><span class="cov0" title="0">{
+                delete(set.members, v)
+                return true
+        }</span>
+        <span class="cov0" title="0">return false</span>
+}
+
+func (set *SortedSet) Subtract(others []*SortedSet) *SortedSet <span class="cov0" title="0">{
+        res := NewSortedSet(set.GetAll())
+        for _, ss := range others </span><span class="cov0" title="0">{
+                for _, m := range ss.GetAll() </span><span class="cov0" title="0">{
+                        if res.Contains(m.value) </span><span class="cov0" title="0">{
+                                res.Remove(m.value)
+                        }</span>
+                }
+        }
+        <span class="cov0" title="0">return res</span>
+}
+
+func (set *SortedSet) Union(others []*SortedSet, weights []int, aggregate string) (*SortedSet, error) <span class="cov0" title="0">{
+        res := NewSortedSet([]MemberParam{})
+        // Add elements from this set
+        for _, m := range set.GetAll() </span><span class="cov0" title="0">{
+                if _, err := res.AddOrUpdate(
+                        []MemberParam{{value: m.value, score: m.score * Score(weights[0])}},
+                        nil, nil, nil, nil); err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+        }
+        // Add elements from the other sets
+        <span class="cov0" title="0">var weightsIndex int
+        var score Score
+        for setIndex, sortedSet := range others </span><span class="cov0" title="0">{
+                weightsIndex = setIndex + 1
+                for _, m := range sortedSet.GetAll() </span><span class="cov0" title="0">{
+                        if !res.Contains(m.value) </span><span class="cov0" title="0">{
+                                // This member is not contained in the union
+                                if _, err := res.AddOrUpdate([]MemberParam{
+                                        {value: m.value, score: m.score * Score(weights[weightsIndex])},
+                                }, nil, nil, nil, nil); err != nil </span><span class="cov0" title="0">{
+                                        return nil, err
+                                }</span>
+                        } else<span class="cov0" title="0"> {
+                                // This member is contained in the union
+                                score = res.Get(m.value).score
+                                switch strings.ToLower(aggregate) </span>{
+                                case "sum":<span class="cov0" title="0">
+                                        score = score + (m.score * Score(weights[weightsIndex]))</span>
+                                case "min":<span class="cov0" title="0">
+                                        score = compareScores(score, m.score*Score(weights[weightsIndex]), "lt")</span>
+                                case "max":<span class="cov0" title="0">
+                                        score = compareScores(score, m.score*Score(weights[weightsIndex]), "gt")</span>
+                                }
+                                <span class="cov0" title="0">if _, err := res.AddOrUpdate([]MemberParam{
+                                        {value: m.value, score: score},
+                                }, nil, nil, nil, nil); err != nil </span><span class="cov0" title="0">{
+                                        return nil, err
+                                }</span>
+                        }
+                }
+        }
+        <span class="cov0" title="0">return res, nil</span>
+}
+
+func (set *SortedSet) Intersect(others []*SortedSet, weights []int, aggregate string) (*SortedSet, error) <span class="cov0" title="0">{
+        res := NewSortedSet([]MemberParam{})
+        // Find intersect between this set and the first set in others
+        var score Score
+        for _, m := range set.GetAll() </span><span class="cov0" title="0">{
+                if others[0].Contains(m.value) </span><span class="cov0" title="0">{
+                        switch strings.ToLower(aggregate) </span>{
+                        case "sum":<span class="cov0" title="0">
+                                score = m.score*Score(weights[0]) + (others[0].Get(m.value).score * Score(weights[1]))</span>
+                        case "min":<span class="cov0" title="0">
+                                score = compareScores(m.score*Score(weights[0]), others[0].Get(m.value).score*Score(weights[1]), "lt")</span>
+                        case "max":<span class="cov0" title="0">
+                                score = compareScores(m.score*Score(weights[0]), others[0].Get(m.value).score*Score(weights[1]), "gt")</span>
+                        }
+                        <span class="cov0" title="0">if _, err := res.AddOrUpdate([]MemberParam{
+                                {value: m.value, score: score},
+                        }, nil, nil, nil, nil); err != nil </span><span class="cov0" title="0">{
+                                return nil, err
+                        }</span>
+                }
+        }
+        // Calculate intersect with the remaining sets in others
+        <span class="cov0" title="0">for setIdx, sortedSet := range others[1:] </span><span class="cov0" title="0">{
+                for _, m := range sortedSet.GetAll() </span><span class="cov0" title="0">{
+                        if res.Contains(m.value) </span><span class="cov0" title="0">{
+                                switch strings.ToLower(aggregate) </span>{
+                                case "sum":<span class="cov0" title="0">
+                                        score = res.Get(m.value).score + (m.score * Score(weights[setIdx+1]))</span>
+                                case "min":<span class="cov0" title="0">
+                                        score = compareScores(res.Get(m.value).score, m.score*Score(weights[setIdx+1]), "lt")</span>
+                                case "max":<span class="cov0" title="0">
+                                        score = compareScores(res.Get(m.value).score, m.score*Score(weights[setIdx+1]), "gt")</span>
+                                }
+                                <span class="cov0" title="0">if _, err := res.AddOrUpdate([]MemberParam{
+                                        {value: m.value, score: score},
+                                }, nil, nil, nil, nil); err != nil </span><span class="cov0" title="0">{
+                                        return nil, err
+                                }</span>
+                        }
+                }
+        }
+        <span class="cov0" title="0">return res, nil</span>
+}
+
+func (set *SortedSet) Pop(count int, policy string) (*SortedSet, error) <span class="cov0" title="0">{
+        popped := NewSortedSet([]MemberParam{})
+        if !slices.Contains([]string{"min", "max"}, strings.ToLower(policy)) </span><span class="cov0" title="0">{
+                return nil, errors.New("policy must be MIN or MAX")
+        }</span>
+        <span class="cov0" title="0">if count &lt; 0 </span><span class="cov0" title="0">{
+                return nil, errors.New("count must be a positive integer")
+        }</span>
+        <span class="cov0" title="0">if count == 0 </span><span class="cov0" title="0">{
+                return popped, nil
+        }</span>
+
+        <span class="cov0" title="0">members := set.GetAll()
+
+        slices.SortFunc(members, func(a, b MemberParam) int </span><span class="cov0" title="0">{
+                if strings.EqualFold(policy, "min") </span><span class="cov0" title="0">{
+                        return cmp.Compare(a.score, b.score)
+                }</span>
+                <span class="cov0" title="0">return cmp.Compare(b.score, a.score)</span>
+        })
+
+        <span class="cov0" title="0">for i := 0; i &lt; count; i++ </span><span class="cov0" title="0">{
+                if i &lt; len(members) </span><span class="cov0" title="0">{
+                        set.Remove(members[i].value)
+                        _, err := popped.AddOrUpdate([]MemberParam{members[i]}, nil, nil, nil, nil)
+                        if err != nil </span><span class="cov0" title="0">{
+                                fmt.Println(err.Error())
+                                // TODO: Add all the removed elements back if we encounter an error
+                                return nil, err
+                        }</span>
+                }
+        }
+
+        <span class="cov0" title="0">return popped, nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file13" style="display: none">package sorted_set
+
+import (
+        "cmp"
+        "errors"
+        "slices"
+        "strconv"
+        "strings"
+)
+
+func extractKeysWeightsAggregateWithScores(cmd []string) ([]string, []int, string, bool, error) <span class="cov0" title="0">{
+        firstModifierIndex := -1
+
+        var weights []int
+        weightsIndex := slices.IndexFunc(cmd, func(s string) bool </span><span class="cov0" title="0">{
+                return strings.EqualFold(s, "weights")
+        }</span>)
+        <span class="cov0" title="0">if weightsIndex != -1 </span><span class="cov0" title="0">{
+                firstModifierIndex = weightsIndex
+                for i := weightsIndex + 1; i &lt; len(cmd); i++ </span><span class="cov0" title="0">{
+                        if slices.Contains([]string{"aggregate", "withscores"}, cmd[i]) </span><span class="cov0" title="0">{
+                                break</span>
+                        }
+                        <span class="cov0" title="0">w, err := strconv.Atoi(cmd[i])
+                        if err != nil </span><span class="cov0" title="0">{
+                                return []string{}, []int{}, "", false, err
+                        }</span>
+                        <span class="cov0" title="0">weights = append(weights, w)</span>
+                }
+        }
+
+        <span class="cov0" title="0">aggregate := "sum"
+        aggregateIndex := slices.IndexFunc(cmd, func(s string) bool </span><span class="cov0" title="0">{
+                return strings.EqualFold(s, "aggregate")
+        }</span>)
+        <span class="cov0" title="0">if aggregateIndex != -1 </span><span class="cov0" title="0">{
+                if firstModifierIndex != -1 &amp;&amp; (aggregateIndex != -1 &amp;&amp; aggregateIndex &lt; firstModifierIndex) </span><span class="cov0" title="0">{
+                        firstModifierIndex = aggregateIndex
+                }</span> else<span class="cov0" title="0"> if firstModifierIndex == -1 </span><span class="cov0" title="0">{
+                        firstModifierIndex = aggregateIndex
+                }</span>
+                <span class="cov0" title="0">if aggregateIndex &gt;= len(cmd)-1 </span><span class="cov0" title="0">{
+                        return []string{}, []int{}, "", false, errors.New("aggregate must be SUM, MIN, or MAX")
+                }</span>
+                <span class="cov0" title="0">if !slices.Contains([]string{"sum", "min", "max"}, strings.ToLower(cmd[aggregateIndex+1])) </span><span class="cov0" title="0">{
+                        return []string{}, []int{}, "", false, errors.New("aggregate must be SUM, MIN, or MAX")
+                }</span>
+                <span class="cov0" title="0">aggregate = strings.ToLower(cmd[aggregateIndex+1])</span>
+        }
+
+        <span class="cov0" title="0">withscores := false
+        withscoresIndex := slices.IndexFunc(cmd, func(s string) bool </span><span class="cov0" title="0">{
+                return strings.EqualFold(s, "withscores")
+        }</span>)
+        <span class="cov0" title="0">if withscoresIndex != -1 </span><span class="cov0" title="0">{
+                if firstModifierIndex != -1 &amp;&amp; (withscoresIndex != -1 &amp;&amp; withscoresIndex &lt; firstModifierIndex) </span><span class="cov0" title="0">{
+                        firstModifierIndex = withscoresIndex
+                }</span> else<span class="cov0" title="0"> if firstModifierIndex == -1 </span><span class="cov0" title="0">{
+                        firstModifierIndex = withscoresIndex
+                }</span>
+                <span class="cov0" title="0">withscores = true</span>
+        }
+
+        <span class="cov0" title="0">var keys []string
+        if firstModifierIndex == -1 </span><span class="cov0" title="0">{
+                keys = cmd[1:]
+        }</span> else<span class="cov0" title="0"> if firstModifierIndex != -1 &amp;&amp; firstModifierIndex &lt; 2 </span><span class="cov0" title="0">{
+                return []string{}, []int{}, "", false, errors.New("must provide at least 1 key")
+        }</span> else<span class="cov0" title="0"> {
+                keys = cmd[1:firstModifierIndex]
+        }</span>
+        <span class="cov0" title="0">if len(keys) &lt; 1 </span><span class="cov0" title="0">{
+                return []string{}, []int{}, "", false, errors.New("must provide at least 1 key")
+        }</span>
+        <span class="cov0" title="0">if weightsIndex != -1 &amp;&amp; (len(keys) != len(weights)) </span><span class="cov0" title="0">{
+                return []string{}, []int{}, "", false, errors.New("number of weights should match number of keys")
+        }</span> else<span class="cov0" title="0"> if weightsIndex == -1 </span><span class="cov0" title="0">{
+                for i := 0; i &lt; len(keys); i++ </span><span class="cov0" title="0">{
+                        weights = append(weights, 1)
+                }</span>
+        }
+
+        <span class="cov0" title="0">return keys, weights, aggregate, withscores, nil</span>
+}
+
+func validateUpdatePolicy(updatePolicy interface{}) (string, error) <span class="cov0" title="0">{
+        if updatePolicy == nil </span><span class="cov0" title="0">{
+                return "", nil
+        }</span>
+        <span class="cov0" title="0">err := errors.New("update policy must be a string of value NX or XX")
+        policy, ok := updatePolicy.(string)
+        if !ok </span><span class="cov0" title="0">{
+                return "", err
+        }</span>
+        <span class="cov0" title="0">if !slices.Contains([]string{"nx", "xx"}, strings.ToLower(policy)) </span><span class="cov0" title="0">{
+                return "", err
+        }</span>
+        <span class="cov0" title="0">return policy, nil</span>
+}
+
+func validateComparison(comparison interface{}) (string, error) <span class="cov0" title="0">{
+        if comparison == nil </span><span class="cov0" title="0">{
+                return "", nil
+        }</span>
+        <span class="cov0" title="0">err := errors.New("comparison condition must be a string of value LT or GT")
+        comp, ok := comparison.(string)
+        if !ok </span><span class="cov0" title="0">{
+                return "", err
+        }</span>
+        <span class="cov0" title="0">if !slices.Contains([]string{"lt", "gt"}, strings.ToLower(comp)) </span><span class="cov0" title="0">{
+                return "", err
+        }</span>
+        <span class="cov0" title="0">return comp, nil</span>
+}
+
+func validateChanged(changed interface{}) (string, error) <span class="cov0" title="0">{
+        if changed == nil </span><span class="cov0" title="0">{
+                return "", nil
+        }</span>
+        <span class="cov0" title="0">err := errors.New("changed condition should be a string of value CH")
+        ch, ok := changed.(string)
+        if !ok </span><span class="cov0" title="0">{
+                return "", err
+        }</span>
+        <span class="cov0" title="0">if !strings.EqualFold(ch, "ch") </span><span class="cov0" title="0">{
+                return "", err
+        }</span>
+        <span class="cov0" title="0">return ch, nil</span>
+}
+
+func validateIncr(incr interface{}) (string, error) <span class="cov0" title="0">{
+        if incr == nil </span><span class="cov0" title="0">{
+                return "", nil
+        }</span>
+        <span class="cov0" title="0">err := errors.New("incr condition should be a string of value INCR")
+        i, ok := incr.(string)
+        if !ok </span><span class="cov0" title="0">{
+                return "", err
+        }</span>
+        <span class="cov0" title="0">if !strings.EqualFold(i, "incr") </span><span class="cov0" title="0">{
+                return "", err
+        }</span>
+        <span class="cov0" title="0">return i, nil</span>
+}
+
+func compareScores(old Score, new Score, comp string) Score <span class="cov0" title="0">{
+        switch strings.ToLower(comp) </span>{
+        default:<span class="cov0" title="0">
+                return new</span>
+        case "lt":<span class="cov0" title="0">
+                if new &lt; old </span><span class="cov0" title="0">{
+                        return new
+                }</span>
+                <span class="cov0" title="0">return old</span>
+        case "gt":<span class="cov0" title="0">
+                if new &gt; old </span><span class="cov0" title="0">{
+                        return new
+                }</span>
+                <span class="cov0" title="0">return old</span>
+        }
+}
+
+// compareLex returns -1 when s2 is lexicographically greater than s1,
+// 0 if they're equal and 1 if s2 is lexicographically less than s1.
+func compareLex(s1 string, s2 string) int <span class="cov0" title="0">{
+        if s1 == s2 </span><span class="cov0" title="0">{
+                return 0
+        }</span>
+        <span class="cov0" title="0">if strings.Contains(s1, s2) </span><span class="cov0" title="0">{
+                return 1
+        }</span>
+        <span class="cov0" title="0">if strings.Contains(s2, s1) </span><span class="cov0" title="0">{
+                return -1
+        }</span>
+
+        <span class="cov0" title="0">limit := len(s1)
+        if len(s2) &lt; limit </span><span class="cov0" title="0">{
+                limit = len(s2)
+        }</span>
+
+        <span class="cov0" title="0">var c int
+        for i := 0; i &lt; limit; i++ </span><span class="cov0" title="0">{
+                c = cmp.Compare(s1[i], s2[i])
+                if c != 0 </span><span class="cov0" title="0">{
+                        break</span>
+                }
+        }
+
+        <span class="cov0" title="0">return c</span>
+}
+</pre>
+		
+		<pre class="file" id="file14" style="display: none">package str
 
 import (
         "context"
@@ -2432,7 +6107,7 @@ func Commands() []utils.Command <span class="cov0" title="0">{
 }
 </pre>
 		
-		<pre class="file" id="file10" style="display: none">package raft
+		<pre class="file" id="file15" style="display: none">package raft
 
 import (
         "encoding/json"
@@ -2498,7 +6173,7 @@ func (s *Snapshot) Release() <span class="cov0" title="0">{
 }</span>
 </pre>
 		
-		<pre class="file" id="file11" style="display: none">package raft
+		<pre class="file" id="file16" style="display: none">package raft
 
 import (
         "context"
@@ -2619,7 +6294,7 @@ func (fsm *FSM) Restore(snapshot io.ReadCloser) error <span class="cov0" title="
 }
 </pre>
 		
-		<pre class="file" id="file12" style="display: none">package raft
+		<pre class="file" id="file17" style="display: none">package raft
 
 import (
         "context"
@@ -2821,7 +6496,7 @@ func (r *Raft) RaftShutdown(ctx context.Context) <span class="cov0" title="0">{
 }
 </pre>
 		
-		<pre class="file" id="file13" style="display: none">package aof
+		<pre class="file" id="file18" style="display: none">package aof
 
 import (
         "bufio"
@@ -3044,7 +6719,7 @@ func (engine *Engine) Restore(ctx context.Context) error <span class="cov0" titl
 }
 </pre>
 		
-		<pre class="file" id="file14" style="display: none">package server
+		<pre class="file" id="file19" style="display: none">package server
 
 import (
         "context"
@@ -3095,7 +6770,7 @@ func (server *Server) raftApply(ctx context.Context, cmd []string) ([]byte, erro
 }
 </pre>
 		
-		<pre class="file" id="file15" style="display: none">package server
+		<pre class="file" id="file20" style="display: none">package server
 
 import (
         "context"
@@ -3188,7 +6863,7 @@ func (server *Server) GetState() map[string]interface{} <span class="cov0" title
 }
 </pre>
 		
-		<pre class="file" id="file16" style="display: none">package server
+		<pre class="file" id="file21" style="display: none">package server
 
 import (
         "context"
@@ -3291,7 +6966,7 @@ func (server *Server) handleCommand(ctx context.Context, message []byte, conn *n
 }
 </pre>
 		
-		<pre class="file" id="file17" style="display: none">package server
+		<pre class="file" id="file22" style="display: none">package server
 
 import (
         "context"
@@ -3617,7 +7292,7 @@ func (server *Server) ShutDown(ctx context.Context) <span class="cov0" title="0"
 }
 </pre>
 		
-		<pre class="file" id="file18" style="display: none">package snapshot
+		<pre class="file" id="file23" style="display: none">package snapshot
 
 import (
         "context"
@@ -3904,7 +7579,7 @@ func (engine *Engine) resetChangeCount() <span class="cov0" title="0">{
 }</span>
 </pre>
 		
-		<pre class="file" id="file19" style="display: none">package utils
+		<pre class="file" id="file24" style="display: none">package utils
 
 import (
         "encoding/json"
@@ -4074,7 +7749,7 @@ It is a plain text value by default but you can provide a SHA256 hash by adding 
 }
 </pre>
 		
-		<pre class="file" id="file20" style="display: none">package utils
+		<pre class="file" id="file25" style="display: none">package utils
 
 import "sync"
 
@@ -4097,7 +7772,7 @@ func (server *MockServer) SetData(key string, value interface{}) <span class="co
 }</span>
 </pre>
 		
-		<pre class="file" id="file21" style="display: none">package utils
+		<pre class="file" id="file26" style="display: none">package utils
 
 import (
         "bytes"
@@ -4131,13 +7806,13 @@ func AdaptType(s string) interface{} <span class="cov8" title="1">{
         return f</span>
 }
 
-func Filter[T any](arr []T, test func(elem T) bool) (res []T) <span class="cov0" title="0">{
-        for _, e := range arr </span><span class="cov0" title="0">{
-                if test(e) </span><span class="cov0" title="0">{
+func Filter[T any](arr []T, test func(elem T) bool) (res []T) <span class="cov8" title="1">{
+        for _, e := range arr </span><span class="cov8" title="1">{
+                if test(e) </span><span class="cov8" title="1">{
                         res = append(res, e)
                 }</span>
         }
-        <span class="cov0" title="0">return</span>
+        <span class="cov8" title="1">return</span>
 }
 
 func Decode(raw []byte) ([]string, error) <span class="cov0" title="0">{
