@@ -71,7 +71,7 @@
 				
 				<option value="file7">github.com/echovault/echovault/src/modules/get/key_funcs.go (100.0%)</option>
 				
-				<option value="file8">github.com/echovault/echovault/src/modules/hash/commands.go (91.4%)</option>
+				<option value="file8">github.com/echovault/echovault/src/modules/hash/commands.go (92.6%)</option>
 				
 				<option value="file9">github.com/echovault/echovault/src/modules/hash/key_funcs.go (92.1%)</option>
 				
@@ -1119,7 +1119,7 @@ func handleHRANDFIELD(ctx context.Context, cmd []string, server utils.Server, co
                                 res += fmt.Sprintf("$%d\r\n%s\r\n", len(s), s)
                                 continue</span>
                         }
-                        <span class="cov0" title="0">if f, ok := hash[field].(float64); ok </span><span class="cov0" title="0">{
+                        <span class="cov8" title="1">if f, ok := hash[field].(float64); ok </span><span class="cov8" title="1">{
                                 fs := strconv.FormatFloat(f, 'f', -1, 64)
                                 res += fmt.Sprintf("$%d\r\n%s\r\n", len(fs), fs)
                                 continue</span>
