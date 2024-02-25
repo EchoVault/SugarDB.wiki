@@ -1236,12 +1236,12 @@ func handleHRANDFIELD(ctx context.Context, cmd []string, server utils.Server, co
                                 res += fmt.Sprintf("$%d\r\n%s\r\n", len(s), s)
                                 continue</span>
                         }
-                        <span class="cov8" title="1">if f, ok := hash[field].(float64); ok </span><span class="cov0" title="0">{
+                        <span class="cov8" title="1">if f, ok := hash[field].(float64); ok </span><span class="cov8" title="1">{
                                 fs := strconv.FormatFloat(f, 'f', -1, 64)
                                 res += fmt.Sprintf("$%d\r\n%s\r\n", len(fs), fs)
                                 continue</span>
                         }
-                        <span class="cov8" title="1">if d, ok := hash[field].(int); ok </span><span class="cov8" title="1">{
+                        <span class="cov0" title="0">if d, ok := hash[field].(int); ok </span><span class="cov0" title="0">{
                                 res += fmt.Sprintf(":%d\r\n", d)
                                 continue</span>
                         }
