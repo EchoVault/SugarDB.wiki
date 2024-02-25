@@ -105,23 +105,27 @@
 				
 				<option value="file24">github.com/echovault/echovault/src/raft/raft.go (0.0%)</option>
 				
-				<option value="file25">github.com/echovault/echovault/src/server/aof/aof.go (1.1%)</option>
+				<option value="file25">github.com/echovault/echovault/src/server/aof/engine.go (53.3%)</option>
 				
-				<option value="file26">github.com/echovault/echovault/src/server/cluster.go (6.2%)</option>
+				<option value="file26">github.com/echovault/echovault/src/server/aof/log/store.go (27.7%)</option>
 				
-				<option value="file27">github.com/echovault/echovault/src/server/keyspace.go (67.5%)</option>
+				<option value="file27">github.com/echovault/echovault/src/server/aof/preamble/store.go (36.2%)</option>
 				
-				<option value="file28">github.com/echovault/echovault/src/server/modules.go (0.0%)</option>
+				<option value="file28">github.com/echovault/echovault/src/server/cluster.go (6.2%)</option>
 				
-				<option value="file29">github.com/echovault/echovault/src/server/server.go (4.7%)</option>
+				<option value="file29">github.com/echovault/echovault/src/server/keyspace.go (67.5%)</option>
 				
-				<option value="file30">github.com/echovault/echovault/src/server/snapshot/snapshot.go (1.6%)</option>
+				<option value="file30">github.com/echovault/echovault/src/server/modules.go (0.0%)</option>
 				
-				<option value="file31">github.com/echovault/echovault/src/utils/config.go (0.0%)</option>
+				<option value="file31">github.com/echovault/echovault/src/server/server.go (4.4%)</option>
 				
-				<option value="file32">github.com/echovault/echovault/src/utils/mock.go (0.0%)</option>
+				<option value="file32">github.com/echovault/echovault/src/server/snapshot/snapshot.go (1.6%)</option>
 				
-				<option value="file33">github.com/echovault/echovault/src/utils/utils.go (22.7%)</option>
+				<option value="file33">github.com/echovault/echovault/src/utils/config.go (0.0%)</option>
+				
+				<option value="file34">github.com/echovault/echovault/src/utils/mock.go (0.0%)</option>
+				
+				<option value="file35">github.com/echovault/echovault/src/utils/utils.go (22.7%)</option>
 				
 				</select>
 			</div>
@@ -1115,12 +1119,12 @@ func handleHRANDFIELD(ctx context.Context, cmd []string, server utils.Server, co
                                 res += fmt.Sprintf("$%d\r\n%s\r\n", len(s), s)
                                 continue</span>
                         }
-                        <span class="cov8" title="1">if f, ok := hash[field].(float64); ok </span><span class="cov0" title="0">{
+                        <span class="cov8" title="1">if f, ok := hash[field].(float64); ok </span><span class="cov8" title="1">{
                                 fs := strconv.FormatFloat(f, 'f', -1, 64)
                                 res += fmt.Sprintf("$%d\r\n%s\r\n", len(fs), fs)
                                 continue</span>
                         }
-                        <span class="cov8" title="1">if d, ok := hash[field].(int); ok </span><span class="cov8" title="1">{
+                        <span class="cov0" title="0">if d, ok := hash[field].(int); ok </span><span class="cov0" title="0">{
                                 res += fmt.Sprintf(":%d\r\n", d)
                                 continue</span>
                         }
@@ -6812,182 +6816,289 @@ func (r *Raft) RaftShutdown(ctx context.Context) <span class="cov0" title="0">{
 		<pre class="file" id="file25" style="display: none">package aof
 
 import (
-        "bufio"
-        "bytes"
-        "context"
-        "encoding/json"
-        "errors"
-        "github.com/echovault/echovault/src/utils"
-        "io"
+        logstore "github.com/echovault/echovault/src/server/aof/log"
+        "github.com/echovault/echovault/src/server/aof/preamble"
         "log"
-        "net"
-        "os"
-        "path"
         "sync"
 )
 
 // This package handles AOF logging in standalone mode only.
 // Logging in clusters is handled in the raft layer.
 
-type Opts struct {
-        Config           utils.Config
-        GetState         func() map[string]interface{}
-        StartRewriteAOF  func()
-        FinishRewriteAOF func()
-        CreateKeyAndLock func(ctx context.Context, key string) (bool, error)
-        KeyUnlock        func(key string)
-        SetValue         func(ctx context.Context, key string, value interface{})
-        HandleCommand    func(ctx context.Context, command []byte, conn *net.Conn, replay bool) ([]byte, error)
-}
-
 type Engine struct {
-        options  Opts
-        mut      sync.Mutex
-        logChan  chan []byte
-        logCount uint64
+        syncStrategy string
+        directory    string
+        preambleRW   preamble.PreambleReadWriter
+        appendRW     logstore.AppendReadWriter
+
+        mut           sync.Mutex
+        logChan       chan []byte
+        logCount      uint64
+        preambleStore *preamble.PreambleStore
+        appendStore   *logstore.AppendStore
+
+        startRewrite  func()
+        finishRewrite func()
+        getState      func() map[string]interface{}
+        setValue      func(key string, value interface{})
+        handleCommand func(command []byte)
 }
 
-func NewAOFEngine(opts Opts) *Engine <span class="cov8" title="1">{
-        return &amp;Engine{
-                options:  opts,
-                mut:      sync.Mutex{},
-                logChan:  make(chan []byte, 4096),
-                logCount: 0,
-        }
-}</span>
+func WithStrategy(strategy string) func(engine *Engine) <span class="cov8" title="1">{
+        return func(engine *Engine) </span><span class="cov8" title="1">{
+                engine.syncStrategy = strategy
+        }</span>
+}
 
-func (engine *Engine) Start(ctx context.Context) <span class="cov0" title="0">{
-        go func() </span><span class="cov0" title="0">{
-                for </span><span class="cov0" title="0">{
+func WithDirectory(directory string) func(engine *Engine) <span class="cov8" title="1">{
+        return func(engine *Engine) </span><span class="cov8" title="1">{
+                engine.directory = directory
+        }</span>
+}
+
+func WithStartRewriteFunc(f func()) func(engine *Engine) <span class="cov8" title="1">{
+        return func(engine *Engine) </span><span class="cov8" title="1">{
+                engine.startRewrite = f
+        }</span>
+}
+
+func WithFinishRewriteFunc(f func()) func(engine *Engine) <span class="cov8" title="1">{
+        return func(engine *Engine) </span><span class="cov8" title="1">{
+                engine.finishRewrite = f
+        }</span>
+}
+
+func WithGetStateFunc(f func() map[string]interface{}) func(engine *Engine) <span class="cov8" title="1">{
+        return func(engine *Engine) </span><span class="cov8" title="1">{
+                engine.getState = f
+        }</span>
+}
+
+func WithSetValueFunc(f func(key string, value interface{})) func(engine *Engine) <span class="cov8" title="1">{
+        return func(engine *Engine) </span><span class="cov8" title="1">{
+                engine.setValue = f
+        }</span>
+}
+
+func WithHandleCommandFunc(f func(command []byte)) func(engine *Engine) <span class="cov8" title="1">{
+        return func(engine *Engine) </span><span class="cov8" title="1">{
+                engine.handleCommand = f
+        }</span>
+}
+
+func WithPreambleReadWriter(rw preamble.PreambleReadWriter) func(engine *Engine) <span class="cov0" title="0">{
+        return func(engine *Engine) </span><span class="cov0" title="0">{
+                engine.preambleRW = rw
+        }</span>
+}
+
+func WithAppendReadWriter(rw logstore.AppendReadWriter) func(engine *Engine) <span class="cov0" title="0">{
+        return func(engine *Engine) </span><span class="cov0" title="0">{
+                engine.appendRW = rw
+        }</span>
+}
+
+func NewAOFEngine(options ...func(engine *Engine)) *Engine <span class="cov8" title="1">{
+        engine := &amp;Engine{
+                syncStrategy:  "everysec",
+                directory:     "",
+                mut:           sync.Mutex{},
+                logChan:       make(chan []byte, 4096),
+                logCount:      0,
+                startRewrite:  func() </span>{<span class="cov0" title="0">}</span>,
+                finishRewrite: func() {<span class="cov0" title="0">}</span>,
+                getState:      func() map[string]interface{} <span class="cov0" title="0">{ return nil }</span>,
+                setValue:      func(key string, value interface{}) {<span class="cov0" title="0">}</span>,
+                handleCommand: func(command []byte) {<span class="cov0" title="0">}</span>,
+        }
+
+        <span class="cov8" title="1">for _, option := range options </span><span class="cov8" title="1">{
+                option(engine)
+        }</span>
+
+        // Setup Preamble engine
+        <span class="cov8" title="1">engine.preambleStore = preamble.NewPreambleStore(
+                preamble.WithDirectory(engine.directory),
+                preamble.WithReadWriter(engine.preambleRW),
+                preamble.WithGetStateFunc(engine.getState),
+                preamble.WithSetValueFunc(engine.setValue),
+        )
+
+        // Setup AOF log store engine
+        engine.appendStore = logstore.NewAppendStore(
+                logstore.WithDirectory(engine.directory),
+                logstore.WithStrategy(engine.syncStrategy),
+                logstore.WithReadWriter(engine.appendRW),
+                logstore.WithHandleCommandFunc(engine.handleCommand),
+        )
+
+        // 3. Start the goroutine to pick up queued commands in order to write them to the file.
+        // LogCommand will get the open file handler from the struct top perform the AOF operation.
+        go func() </span><span class="cov8" title="1">{
+                for </span><span class="cov8" title="1">{
                         c := &lt;-engine.logChan
-                        if err := engine.LogCommand(c); err != nil </span><span class="cov0" title="0">{
+                        if err := engine.appendStore.Write(c); err != nil </span><span class="cov0" title="0">{
                                 log.Println(err)
-                                continue</span>
-                        }
+                        }</span>
                 }
         }()
+
+        <span class="cov8" title="1">return engine</span>
 }
 
 func (engine *Engine) QueueCommand(command []byte) <span class="cov0" title="0">{
         engine.logChan &lt;- command
 }</span>
 
-func (engine *Engine) LogCommand(command []byte) error <span class="cov0" title="0">{
-        engine.mut.Lock()
-        defer engine.mut.Unlock()
-
-        err := os.MkdirAll(path.Join(engine.options.Config.DataDir, "aof"), os.ModePerm)
-        if err != nil </span><span class="cov0" title="0">{
-                return err
-        }</span>
-
-        // Open aof file (create it if it does not exist).
-        <span class="cov0" title="0">f, err := os.OpenFile(
-                path.Join(engine.options.Config.DataDir, "aof", "log.aof"),
-                os.O_WRONLY|os.O_CREATE|os.O_APPEND,
-                os.ModePerm)
-        if err != nil </span><span class="cov0" title="0">{
-                return err
-        }</span>
-
-        <span class="cov0" title="0">defer func() </span><span class="cov0" title="0">{
-                if err := f.Close(); err != nil </span><span class="cov0" title="0">{
-                        log.Println(err)
-                }</span>
-        }()
-
-        // Append command to aof file.
-        <span class="cov0" title="0">if _, err := f.Write(command); err != nil </span><span class="cov0" title="0">{
-                return err
-        }</span>
-
-        <span class="cov0" title="0">if err = f.Sync(); err != nil </span><span class="cov0" title="0">{
-                log.Println(err)
-        }</span>
-
-        <span class="cov0" title="0">return nil</span>
-}
-
 func (engine *Engine) RewriteLog() error <span class="cov0" title="0">{
         engine.mut.Lock()
         defer engine.mut.Unlock()
 
-        engine.options.StartRewriteAOF()
-        defer engine.options.FinishRewriteAOF()
+        engine.startRewrite()
+        defer engine.finishRewrite()
 
-        // Get current state.
-        state := engine.options.GetState()
-        o, err := json.Marshal(state)
-        if err != nil </span><span class="cov0" title="0">{
-                return err
-        }</span>
-
-        // Replace snapshot contents file with current state.
-        <span class="cov0" title="0">sf, err := os.Create(path.Join(engine.options.Config.DataDir, "aof", "snapshot.bin"))
-        if err != nil </span><span class="cov0" title="0">{
-                return err
-        }</span>
-        <span class="cov0" title="0">defer func() </span><span class="cov0" title="0">{
-                if err = sf.Close(); err != nil </span><span class="cov0" title="0">{
-                        log.Println(err)
-                }</span>
-        }()
-        <span class="cov0" title="0">if _, err = sf.Write(o); err != nil </span><span class="cov0" title="0">{
-                return err
-        }</span>
-        <span class="cov0" title="0">if err = sf.Sync(); err != nil </span><span class="cov0" title="0">{
+        // Create AOF preamble
+        if err := engine.preambleStore.CreatePreamble(); err != nil </span><span class="cov0" title="0">{
                 log.Println(err)
         }</span>
 
-        // Replace aof file with empty file.
-        <span class="cov0" title="0">aof, err := os.Create(path.Join(engine.options.Config.DataDir, "aof", "log.aof"))
-        if err != nil </span><span class="cov0" title="0">{
-                return err
+        // Truncate the AOF file.
+        <span class="cov0" title="0">if err := engine.appendStore.Truncate(); err != nil </span><span class="cov0" title="0">{
+                log.Println(err)
         }</span>
-        <span class="cov0" title="0">defer func() </span><span class="cov0" title="0">{
-                if err = aof.Close(); err != nil </span><span class="cov0" title="0">{
-                        log.Println(err)
-                }</span>
-        }()
 
         <span class="cov0" title="0">return nil</span>
 }
 
-func (engine *Engine) RestoreSnapshot(ctx context.Context) error <span class="cov0" title="0">{
-        sf, err := os.Open(path.Join(engine.options.Config.DataDir, "aof", "snapshot.bin"))
-        if err != nil </span><span class="cov0" title="0">{
-                return err
+func (engine *Engine) Restore() error <span class="cov0" title="0">{
+        if err := engine.preambleStore.Restore(); err != nil </span><span class="cov0" title="0">{
+                log.Println(err)
         }</span>
-
-        <span class="cov0" title="0">b, err := io.ReadAll(sf)
-        if err != nil </span><span class="cov0" title="0">{
-                return err
+        <span class="cov0" title="0">if err := engine.appendStore.Restore(); err != nil </span><span class="cov0" title="0">{
+                log.Println(err)
         }</span>
+        <span class="cov0" title="0">return nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file26" style="display: none">package log
 
-        <span class="cov0" title="0">state := make(map[string]interface{})
+import (
+        "bufio"
+        "bytes"
+        "errors"
+        "io"
+        "log"
+        "os"
+        "path"
+        "strings"
+        "sync"
+        "time"
+)
 
-        if err = json.Unmarshal(b, &amp;state); err != nil </span><span class="cov0" title="0">{
-                return err
+type AppendReadWriter interface {
+        io.ReadWriter
+        io.Closer
+        Truncate(size int64) error
+        Sync() error
+}
+
+type AppendStore struct {
+        strategy      string               // Append file sync strategy. Can only be "always", "everysec", or "no
+        mut           sync.Mutex           // Store mutex
+        rw            AppendReadWriter     // The ReadWriter used to persist and load the log
+        directory     string               // The directory for the AOF file if we must create one
+        handleCommand func(command []byte) // Function to handle command read from AOF log after restore
+}
+
+func WithStrategy(strategy string) func(store *AppendStore) <span class="cov8" title="1">{
+        return func(store *AppendStore) </span><span class="cov8" title="1">{
+                store.strategy = strategy
         }</span>
+}
 
-        <span class="cov0" title="0">for key, value := range state </span><span class="cov0" title="0">{
-                if _, err = engine.options.CreateKeyAndLock(ctx, key); err != nil </span><span class="cov0" title="0">{
-                        log.Println(err)
-                }</span>
-                <span class="cov0" title="0">engine.options.SetValue(ctx, key, value)
-                engine.options.KeyUnlock(key)</span>
+func WithReadWriter(rw AppendReadWriter) func(store *AppendStore) <span class="cov8" title="1">{
+        return func(store *AppendStore) </span><span class="cov8" title="1">{
+                store.rw = rw
+        }</span>
+}
+
+func WithDirectory(directory string) func(store *AppendStore) <span class="cov8" title="1">{
+        return func(store *AppendStore) </span><span class="cov8" title="1">{
+                store.directory = directory
+        }</span>
+}
+
+func WithHandleCommandFunc(f func(command []byte)) func(store *AppendStore) <span class="cov8" title="1">{
+        return func(store *AppendStore) </span><span class="cov8" title="1">{
+                store.handleCommand = f
+        }</span>
+}
+
+func NewAppendStore(options ...func(store *AppendStore)) *AppendStore <span class="cov8" title="1">{
+        store := &amp;AppendStore{
+                directory: "",
+                strategy:  "everysec",
+                rw:        nil,
+                mut:       sync.Mutex{},
+                handleCommand: func(command []byte) </span>{<span class="cov0" title="0">
+                        // No-Op
+                }</span>,
         }
 
+        <span class="cov8" title="1">for _, option := range options </span><span class="cov8" title="1">{
+                option(store)
+        }</span>
+
+        // If rw is nil, use a default file at the provided directory
+        <span class="cov8" title="1">if store.rw == nil </span><span class="cov8" title="1">{
+                f, err := os.OpenFile(path.Join(store.directory, "aof", "log.aof"), os.O_RDWR|os.O_CREATE|os.O_APPEND, os.ModePerm)
+                if err != nil </span><span class="cov8" title="1">{
+                        log.Println(err)
+                }</span>
+                <span class="cov8" title="1">store.rw = f</span>
+        }
+
+        // Start another goroutine that takes handles syncing the content to the file system.
+        // No need to start this goroutine if sync strategy is anything other than 'everysec'.
+        <span class="cov8" title="1">if strings.EqualFold(store.strategy, "everysec") </span><span class="cov0" title="0">{
+                go func() </span><span class="cov0" title="0">{
+                        for </span><span class="cov0" title="0">{
+                                if err := store.Sync(); err != nil </span><span class="cov0" title="0">{
+                                        log.Println(err)
+                                }</span>
+                                <span class="cov0" title="0">&lt;-time.After(1 * time.Second)</span>
+                        }
+                }()
+        }
+        <span class="cov8" title="1">return store</span>
+}
+
+func (store *AppendStore) Write(command []byte) error <span class="cov0" title="0">{
+        store.mut.Lock()
+        defer store.mut.Unlock()
+        if _, err := store.rw.Write(command); err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+        <span class="cov0" title="0">if strings.EqualFold(store.strategy, "always") </span><span class="cov0" title="0">{
+                if err := store.Sync(); err != nil </span><span class="cov0" title="0">{
+                        return err
+                }</span>
+        }
         <span class="cov0" title="0">return nil</span>
 }
 
-func (engine *Engine) RestoreAOF(ctx context.Context) error <span class="cov0" title="0">{
-        aof, err := os.Open(path.Join(engine.options.Config.DataDir, "aof", "log.aof"))
-        if err != nil </span><span class="cov0" title="0">{
-                log.Println(err)
-        }</span>
+func (store *AppendStore) Sync() error <span class="cov0" title="0">{
+        store.mut.Lock()
+        store.mut.Unlock()
+        return store.rw.Sync()
+}</span>
 
-        <span class="cov0" title="0">buf := bufio.NewReader(aof)
+func (store *AppendStore) Restore() error <span class="cov0" title="0">{
+        store.mut.Lock()
+        defer store.mut.Unlock()
+
+        buf := bufio.NewReader(store.rw)
 
         var commands [][]byte
         var line []byte
@@ -7013,26 +7124,171 @@ func (engine *Engine) RestoreAOF(ctx context.Context) error <span class="cov0" t
         }
 
         <span class="cov0" title="0">for _, c := range commands </span><span class="cov0" title="0">{
-                if _, err = engine.options.HandleCommand(ctx, c, nil, true); err != nil </span><span class="cov0" title="0">{
-                        return err
-                }</span>
-        }
+                store.handleCommand(c)
+        }</span>
 
         <span class="cov0" title="0">return nil</span>
 }
 
-func (engine *Engine) Restore(ctx context.Context) error <span class="cov0" title="0">{
-        if err := engine.RestoreSnapshot(ctx); err != nil </span><span class="cov0" title="0">{
-                log.Println(err)
-        }</span>
-        <span class="cov0" title="0">if err := engine.RestoreAOF(ctx); err != nil </span><span class="cov0" title="0">{
-                log.Println(err)
+func (store *AppendStore) Truncate() error <span class="cov0" title="0">{
+        store.mut.Lock()
+        defer store.mut.Unlock()
+        if err := store.rw.Truncate(0); err != nil </span><span class="cov0" title="0">{
+                return err
         }</span>
         <span class="cov0" title="0">return nil</span>
 }
+
+func (store *AppendStore) Close() error <span class="cov0" title="0">{
+        store.mut.Lock()
+        defer store.mut.Unlock()
+        return store.rw.Close()
+}</span>
 </pre>
 		
-		<pre class="file" id="file26" style="display: none">package server
+		<pre class="file" id="file27" style="display: none">package preamble
+
+import (
+        "encoding/json"
+        "io"
+        "log"
+        "os"
+        "path"
+        "sync"
+)
+
+type PreambleReadWriter interface {
+        io.ReadWriteSeeker
+        io.Closer
+        Truncate(size int64) error
+        Sync() error
+}
+
+type PreambleStore struct {
+        rw        PreambleReadWriter
+        mut       sync.Mutex
+        directory string
+        getState  func() map[string]interface{}
+        setValue  func(key string, value interface{})
+}
+
+func WithReadWriter(rw PreambleReadWriter) func(store *PreambleStore) <span class="cov8" title="1">{
+        return func(store *PreambleStore) </span><span class="cov8" title="1">{
+                store.rw = rw
+        }</span>
+}
+
+func WithGetStateFunc(f func() map[string]interface{}) func(store *PreambleStore) <span class="cov8" title="1">{
+        return func(store *PreambleStore) </span><span class="cov8" title="1">{
+                store.getState = f
+        }</span>
+}
+
+func WithSetValueFunc(f func(key string, value interface{})) func(store *PreambleStore) <span class="cov8" title="1">{
+        return func(store *PreambleStore) </span><span class="cov8" title="1">{
+                store.setValue = f
+        }</span>
+}
+
+func WithDirectory(directory string) func(store *PreambleStore) <span class="cov8" title="1">{
+        return func(store *PreambleStore) </span><span class="cov8" title="1">{
+                store.directory = directory
+        }</span>
+}
+
+func NewPreambleStore(options ...func(store *PreambleStore)) *PreambleStore <span class="cov8" title="1">{
+        store := &amp;PreambleStore{
+                rw:        nil,
+                mut:       sync.Mutex{},
+                directory: "",
+                getState: func() map[string]interface{} </span><span class="cov0" title="0">{
+                        // No-Op by default
+                        return nil
+                }</span>,
+                setValue: func(key string, value interface{}) {<span class="cov0" title="0">
+                        // No-Op by default
+                }</span>,
+        }
+
+        <span class="cov8" title="1">for _, option := range options </span><span class="cov8" title="1">{
+                option(store)
+        }</span>
+
+        // If rw is nil, create the default
+        <span class="cov8" title="1">if store.rw == nil </span><span class="cov8" title="1">{
+                f, err := os.OpenFile(path.Join(store.directory, "aof", "preamble.bin"), os.O_RDWR|os.O_CREATE, os.ModePerm)
+                if err != nil </span><span class="cov8" title="1">{
+                        log.Println(err)
+                }</span>
+                <span class="cov8" title="1">store.rw = f</span>
+        }
+
+        <span class="cov8" title="1">return store</span>
+}
+
+func (store *PreambleStore) CreatePreamble() error <span class="cov0" title="0">{
+        store.mut.Lock()
+        store.mut.Unlock()
+
+        // Get current state.
+        state := store.getState()
+        o, err := json.Marshal(state)
+        if err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+
+        // Truncate the preamble first
+        <span class="cov0" title="0">if err = store.rw.Truncate(0); err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+        // Seek to the beginning of the file after truncating
+        <span class="cov0" title="0">if _, err = store.rw.Seek(0, 0); err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+
+        <span class="cov0" title="0">if _, err = store.rw.Write(o); err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+
+        // Sync the changes
+        <span class="cov0" title="0">if err = store.rw.Sync(); err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+
+        <span class="cov0" title="0">return nil</span>
+}
+
+func (store *PreambleStore) Restore() error <span class="cov0" title="0">{
+        if store.rw == nil </span><span class="cov0" title="0">{
+                return nil
+        }</span>
+
+        <span class="cov0" title="0">b, err := io.ReadAll(store.rw)
+        if err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+
+        <span class="cov0" title="0">state := make(map[string]interface{})
+
+        if err = json.Unmarshal(b, &amp;state); err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+
+        <span class="cov0" title="0">for key, value := range state </span><span class="cov0" title="0">{
+                store.setValue(key, value)
+        }</span>
+
+        <span class="cov0" title="0">return nil</span>
+}
+
+func (store *PreambleStore) Close() error <span class="cov0" title="0">{
+        store.mut.Lock()
+        defer store.mut.Unlock()
+        return store.rw.Close()
+}</span>
+</pre>
+		
+		<pre class="file" id="file28" style="display: none">package server
 
 import (
         "context"
@@ -7083,7 +7339,7 @@ func (server *Server) raftApply(ctx context.Context, cmd []string) ([]byte, erro
 }
 </pre>
 		
-		<pre class="file" id="file27" style="display: none">package server
+		<pre class="file" id="file29" style="display: none">package server
 
 import (
         "context"
@@ -7176,7 +7432,7 @@ func (server *Server) GetState() map[string]interface{} <span class="cov0" title
 }
 </pre>
 		
-		<pre class="file" id="file28" style="display: none">package server
+		<pre class="file" id="file30" style="display: none">package server
 
 import (
         "context"
@@ -7279,7 +7535,7 @@ func (server *Server) handleCommand(ctx context.Context, message []byte, conn *n
 }
 </pre>
 		
-		<pre class="file" id="file29" style="display: none">package server
+		<pre class="file" id="file31" style="display: none">package server
 
 import (
         "context"
@@ -7376,17 +7632,28 @@ func NewServer(opts Opts) *Server <span class="cov8" title="1">{
                         SetValue:                      server.SetValue,
                 })
                 // Set up standalone AOF engine
-                server.AOFEngine = aof.NewAOFEngine(aof.Opts{
-                        Config:           opts.Config,
-                        GetState:         server.GetState,
-                        StartRewriteAOF:  server.StartRewriteAOF,
-                        FinishRewriteAOF: server.FinishRewriteAOF,
-                        CreateKeyAndLock: server.CreateKeyAndLock,
-                        KeyUnlock:        server.KeyUnlock,
-                        SetValue:         server.SetValue,
-                        HandleCommand:    server.handleCommand,
-                })
-        }</span>
+                server.AOFEngine = aof.NewAOFEngine(
+                        aof.WithDirectory(opts.Config.DataDir),
+                        aof.WithStrategy(opts.Config.AOFSyncStrategy),
+                        aof.WithStartRewriteFunc(server.StartRewriteAOF),
+                        aof.WithFinishRewriteFunc(server.FinishRewriteAOF),
+                        aof.WithGetStateFunc(server.GetState),
+                        aof.WithSetValueFunc(func(key string, value interface{}) </span><span class="cov0" title="0">{
+                                if _, err := server.CreateKeyAndLock(context.Background(), key); err != nil </span><span class="cov0" title="0">{
+                                        log.Println(err)
+                                        return
+                                }</span>
+                                <span class="cov0" title="0">server.SetValue(context.Background(), key, value)
+                                server.KeyUnlock(key)</span>
+                        }),
+                        aof.WithHandleCommandFunc(func(command []byte) <span class="cov0" title="0">{
+                                _, err := server.handleCommand(context.Background(), command, nil, true)
+                                if err != nil </span><span class="cov0" title="0">{
+                                        log.Println(err)
+                                }</span>
+                        }),
+                )
+        }
         <span class="cov8" title="1">return server</span>
 }
 
@@ -7518,22 +7785,23 @@ func (server *Server) Start(ctx context.Context) <span class="cov0" title="0">{
                 server.raft.RaftInit(ctx)
                 server.memberList.MemberListInit(ctx)
         }</span> else<span class="cov0" title="0"> {
-                // Initialize and start standalone snapshot engine
-                if conf.RestoreSnapshot </span><span class="cov0" title="0">{
+                // Restore from AOF by default if it's enabled
+                if conf.RestoreAOF </span><span class="cov0" title="0">{
+                        err := server.AOFEngine.Restore()
+                        if err != nil </span><span class="cov0" title="0">{
+                                log.Println(err)
+                        }</span>
+                }
+
+                // Restore from snapshot if snapshot restore is enabled and AOF restore is disabled
+                <span class="cov0" title="0">if conf.RestoreSnapshot &amp;&amp; !conf.RestoreAOF </span><span class="cov0" title="0">{
                         err := server.SnapshotEngine.Restore(ctx)
                         if err != nil </span><span class="cov0" title="0">{
                                 log.Println(err)
                         }</span>
                 }
-                <span class="cov0" title="0">server.SnapshotEngine.Start(ctx)
-                // Initialize standalone AOF engine
-                if conf.RestoreAOF &amp;&amp; !conf.RestoreSnapshot </span><span class="cov0" title="0">{
-                        err := server.AOFEngine.Restore(ctx)
-                        if err != nil </span><span class="cov0" title="0">{
-                                log.Println(err)
-                        }</span>
-                }
-                <span class="cov0" title="0">server.AOFEngine.Start(ctx)</span>
+                <span class="cov0" title="0">server.SnapshotEngine.Start(ctx)</span>
+
         }
 
         <span class="cov0" title="0">server.StartTCP(ctx)</span>
@@ -7605,7 +7873,7 @@ func (server *Server) ShutDown(ctx context.Context) <span class="cov0" title="0"
 }
 </pre>
 		
-		<pre class="file" id="file30" style="display: none">package snapshot
+		<pre class="file" id="file32" style="display: none">package snapshot
 
 import (
         "context"
@@ -7892,7 +8160,7 @@ func (engine *Engine) resetChangeCount() <span class="cov0" title="0">{
 }</span>
 </pre>
 		
-		<pre class="file" id="file31" style="display: none">package utils
+		<pre class="file" id="file33" style="display: none">package utils
 
 import (
         "encoding/json"
@@ -7901,6 +8169,7 @@ import (
         "log"
         "os"
         "path"
+        "slices"
         "strings"
         "time"
 
@@ -7930,6 +8199,7 @@ type Config struct {
         SnapshotInterval   time.Duration `json:"SnapshotInterval" yaml:"SnapshotInterval"`
         RestoreSnapshot    bool          `json:"RestoreSnapshot" yaml:"RestoreSnapshot"`
         RestoreAOF         bool          `json:"RestoreAOF" yaml:"RestoreAOF"`
+        AOFSyncStrategy    string        `json:"AOFSyncStrategy" yaml:"AOFSyncStrategy"`
 }
 
 func GetConfig() (Config, error) <span class="cov0" title="0">{
@@ -7954,6 +8224,19 @@ func GetConfig() (Config, error) <span class="cov0" title="0">{
                 clientCAs = append(clientCAs, s)
                 return nil
         }</span>)
+
+        <span class="cov0" title="0">var aofSyncStrategy string = "everysec"
+        flag.Func("aofSyncStrategy", `How often to flush the file contents written to append only file.
+The options are 'always' for syncing on each command, 'everysec' to sync every second, and 'no' to leave it up to the os.`,
+                func(option string) error </span><span class="cov0" title="0">{
+                        if !slices.ContainsFunc([]string{"always", "everysec", "no"}, func(s string) bool </span><span class="cov0" title="0">{
+                                return strings.EqualFold(s, option)
+                        }</span>) <span class="cov0" title="0">{
+                                return errors.New("aofSyncStrategy must be 'always', 'everysec' or 'no'")
+                        }</span>
+                        <span class="cov0" title="0">aofSyncStrategy = strings.ToLower(option)
+                        return nil</span>
+                })
 
         <span class="cov0" title="0">tls := flag.Bool("tls", false, "Start the server in TLS mode. Default is false")
         mtls := flag.Bool("mtls", false, "Use mTLS to verify the client.")
@@ -8019,6 +8302,7 @@ It is a plain text value by default but you can provide a SHA256 hash by adding 
                 SnapshotInterval:   *snapshotInterval,
                 RestoreSnapshot:    *restoreSnapshot,
                 RestoreAOF:         *restoreAOF,
+                AOFSyncStrategy:    aofSyncStrategy,
         }
 
         if len(*config) &gt; 0 </span><span class="cov0" title="0">{
@@ -8062,7 +8346,7 @@ It is a plain text value by default but you can provide a SHA256 hash by adding 
 }
 </pre>
 		
-		<pre class="file" id="file32" style="display: none">package utils
+		<pre class="file" id="file34" style="display: none">package utils
 
 import "sync"
 
@@ -8085,7 +8369,7 @@ func (server *MockServer) SetData(key string, value interface{}) <span class="co
 }</span>
 </pre>
 		
-		<pre class="file" id="file33" style="display: none">package utils
+		<pre class="file" id="file35" style="display: none">package utils
 
 import (
         "bytes"
