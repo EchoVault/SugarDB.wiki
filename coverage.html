@@ -109,9 +109,9 @@
 				
 				<option value="file26">github.com/echovault/echovault/src/server/aof/engine.go (53.3%)</option>
 				
-				<option value="file27">github.com/echovault/echovault/src/server/aof/log/store.go (27.7%)</option>
+				<option value="file27">github.com/echovault/echovault/src/server/aof/log/store.go (27.5%)</option>
 				
-				<option value="file28">github.com/echovault/echovault/src/server/aof/preamble/store.go (36.2%)</option>
+				<option value="file28">github.com/echovault/echovault/src/server/aof/preamble/store.go (36.0%)</option>
 				
 				<option value="file29">github.com/echovault/echovault/src/server/cluster.go (6.2%)</option>
 				
@@ -6933,6 +6933,7 @@ func (r *Raft) RaftShutdown(ctx context.Context) <span class="cov0" title="0">{
 		<pre class="file" id="file26" style="display: none">package aof
 
 import (
+        "fmt"
         logstore "github.com/echovault/echovault/src/server/aof/log"
         "github.com/echovault/echovault/src/server/aof/preamble"
         "log"
@@ -7055,7 +7056,7 @@ func NewAOFEngine(options ...func(engine *Engine)) *Engine <span class="cov8" ti
                 for </span><span class="cov8" title="1">{
                         c := &lt;-engine.logChan
                         if err := engine.appendStore.Write(c); err != nil </span><span class="cov0" title="0">{
-                                log.Println(err)
+                                log.Println(fmt.Errorf("new aof engine error: %+v", err))
                         }</span>
                 }
         }()
@@ -7076,12 +7077,12 @@ func (engine *Engine) RewriteLog() error <span class="cov0" title="0">{
 
         // Create AOF preamble
         if err := engine.preambleStore.CreatePreamble(); err != nil </span><span class="cov0" title="0">{
-                log.Println(err)
+                log.Println(fmt.Errorf("rewrite log -&gt; create preamble error: %+v", err))
         }</span>
 
         // Truncate the AOF file.
         <span class="cov0" title="0">if err := engine.appendStore.Truncate(); err != nil </span><span class="cov0" title="0">{
-                log.Println(err)
+                log.Println(fmt.Errorf("rewrite log -&gt; create aof error: %+v", err))
         }</span>
 
         <span class="cov0" title="0">return nil</span>
@@ -7089,10 +7090,10 @@ func (engine *Engine) RewriteLog() error <span class="cov0" title="0">{
 
 func (engine *Engine) Restore() error <span class="cov0" title="0">{
         if err := engine.preambleStore.Restore(); err != nil </span><span class="cov0" title="0">{
-                log.Println(err)
+                log.Println(fmt.Errorf("restore aof -&gt; restore preamble error: %+v", err))
         }</span>
         <span class="cov0" title="0">if err := engine.appendStore.Restore(); err != nil </span><span class="cov0" title="0">{
-                log.Println(err)
+                log.Println(fmt.Errorf("restore aof -&gt; restore aof error: %+v", err))
         }</span>
         <span class="cov0" title="0">return nil</span>
 }
@@ -7104,6 +7105,7 @@ import (
         "bufio"
         "bytes"
         "errors"
+        "fmt"
         "io"
         "log"
         "os"
@@ -7169,9 +7171,14 @@ func NewAppendStore(options ...func(store *AppendStore)) *AppendStore <span clas
 
         // If rw is nil, use a default file at the provided directory
         <span class="cov8" title="1">if store.rw == nil </span><span class="cov8" title="1">{
-                f, err := os.OpenFile(path.Join(store.directory, "aof", "log.aof"), os.O_RDWR|os.O_CREATE|os.O_APPEND, os.ModePerm)
-                if err != nil </span><span class="cov8" title="1">{
-                        log.Println(err)
+                // Create the directory if it does not exist
+                err := os.MkdirAll(path.Join(store.directory, "aof"), os.ModePerm)
+                if err != nil </span><span class="cov0" title="0">{
+                        log.Println(fmt.Errorf("new append store -&gt; mkdir error: %+v", err))
+                }</span>
+                <span class="cov8" title="1">f, err := os.OpenFile(path.Join(store.directory, "aof", "log.aof"), os.O_RDWR|os.O_CREATE|os.O_APPEND, os.ModePerm)
+                if err != nil </span><span class="cov0" title="0">{
+                        log.Println(fmt.Errorf("new append store -&gt; open file error: %+v", err))
                 }</span>
                 <span class="cov8" title="1">store.rw = f</span>
         }
@@ -7182,8 +7189,9 @@ func NewAppendStore(options ...func(store *AppendStore)) *AppendStore <span clas
                 go func() </span><span class="cov0" title="0">{
                         for </span><span class="cov0" title="0">{
                                 if err := store.Sync(); err != nil </span><span class="cov0" title="0">{
-                                        log.Println(err)
-                                }</span>
+                                        log.Println(fmt.Errorf("new append store error: %+v", err))
+                                        break</span>
+                                }
                                 <span class="cov0" title="0">&lt;-time.After(1 * time.Second)</span>
                         }
                 }()
@@ -7267,6 +7275,7 @@ func (store *AppendStore) Close() error <span class="cov0" title="0">{
 
 import (
         "encoding/json"
+        "fmt"
         "io"
         "log"
         "os"
@@ -7333,9 +7342,13 @@ func NewPreambleStore(options ...func(store *PreambleStore)) *PreambleStore <spa
 
         // If rw is nil, create the default
         <span class="cov8" title="1">if store.rw == nil </span><span class="cov8" title="1">{
-                f, err := os.OpenFile(path.Join(store.directory, "aof", "preamble.bin"), os.O_RDWR|os.O_CREATE, os.ModePerm)
-                if err != nil </span><span class="cov8" title="1">{
-                        log.Println(err)
+                err := os.MkdirAll(path.Join(store.directory, "aof"), os.ModePerm)
+                if err != nil </span><span class="cov0" title="0">{
+                        log.Println(fmt.Errorf("new preamle store -&gt; mkdir error: %+v", err))
+                }</span>
+                <span class="cov8" title="1">f, err := os.OpenFile(path.Join(store.directory, "aof", "preamble.bin"), os.O_RDWR|os.O_CREATE, os.ModePerm)
+                if err != nil </span><span class="cov0" title="0">{
+                        log.Println(fmt.Errorf("new preamble store -&gt; open file error: %+v", err))
                 }</span>
                 <span class="cov8" title="1">store.rw = f</span>
         }
