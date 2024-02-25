@@ -1,7 +1,7 @@
 EchoVault aims to be highly configurable. It provides the following configuration options to you:
 
-Flag: `--config`
-Type: `string/path`
+Flag: `--config`<br/>
+Type: `string/path`<br/>
 Description: The file path for the server configuration. A JSON or YAML file can be used for server configuration. You can combine CLI flags and config files, but remember that config files override CLI flags. The config file will be prioritised if you have the same config option in the CLI flags and the config file.
 
 Flag: `--port`
