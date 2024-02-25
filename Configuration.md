@@ -1,0 +1,1 @@
+EchoVault aims to be highly configurable. It provides the following configuration options to you:
