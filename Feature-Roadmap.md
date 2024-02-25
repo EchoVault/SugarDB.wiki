@@ -1,0 +1,1 @@
+EchoVault is constantly evolving, here are some of the most important features in the development pipeline:
