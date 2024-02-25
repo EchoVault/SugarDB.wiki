@@ -1,0 +1,1 @@
+If you'd like to contribute to EchoVault, you can do the following to setup your development environment:
