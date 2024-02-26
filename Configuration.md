@@ -84,6 +84,10 @@ Flag: `--restore-aof`<br/>
 Type: `boolean`<br/>
 Description: Determines whether to restore from an aof file on startup. If both this flag and `--restore-snapshot` are provided. This flag will take higher priority.
 
+Flag: `--forward-commands`
+Type: `boolean`
+Description: This flag allows you to send write commands to any node in the cluster and the node will forward the command to the cluster leader. When this is false, write commands can only be accepted by the leader. The default is `false`.
+
 
 
 
