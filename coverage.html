@@ -63,17 +63,17 @@
 				
 				<option value="file3">github.com/echovault/echovault/src/memberlist/memberlist.go (0.0%)</option>
 				
-				<option value="file4">github.com/echovault/echovault/src/modules/admin/commands.go (41.0%)</option>
+				<option value="file4">github.com/echovault/echovault/src/modules/admin/commands.go (24.0%)</option>
 				
-				<option value="file5">github.com/echovault/echovault/src/modules/etc/commands.go (73.1%)</option>
+				<option value="file5">github.com/echovault/echovault/src/modules/etc/commands.go (71.2%)</option>
 				
 				<option value="file6">github.com/echovault/echovault/src/modules/etc/key_funcs.go (92.3%)</option>
 				
-				<option value="file7">github.com/echovault/echovault/src/modules/get/commands.go (92.5%)</option>
+				<option value="file7">github.com/echovault/echovault/src/modules/get/commands.go (92.9%)</option>
 				
 				<option value="file8">github.com/echovault/echovault/src/modules/get/key_funcs.go (100.0%)</option>
 				
-				<option value="file9">github.com/echovault/echovault/src/modules/hash/commands.go (92.6%)</option>
+				<option value="file9">github.com/echovault/echovault/src/modules/hash/commands.go (93.4%)</option>
 				
 				<option value="file10">github.com/echovault/echovault/src/modules/hash/key_funcs.go (92.1%)</option>
 				
@@ -81,7 +81,7 @@
 				
 				<option value="file12">github.com/echovault/echovault/src/modules/list/key_funcs.go (100.0%)</option>
 				
-				<option value="file13">github.com/echovault/echovault/src/modules/ping/commands.go (50.0%)</option>
+				<option value="file13">github.com/echovault/echovault/src/modules/ping/commands.go (66.7%)</option>
 				
 				<option value="file14">github.com/echovault/echovault/src/modules/set/commands.go (87.3%)</option>
 				
@@ -89,7 +89,7 @@
 				
 				<option value="file16">github.com/echovault/echovault/src/modules/set/set.go (96.5%)</option>
 				
-				<option value="file17">github.com/echovault/echovault/src/modules/sorted_set/commands.go (88.5%)</option>
+				<option value="file17">github.com/echovault/echovault/src/modules/sorted_set/commands.go (88.6%)</option>
 				
 				<option value="file18">github.com/echovault/echovault/src/modules/sorted_set/key_funcs.go (96.5%)</option>
 				
@@ -109,17 +109,17 @@
 				
 				<option value="file26">github.com/echovault/echovault/src/server/aof/engine.go (53.3%)</option>
 				
-				<option value="file27">github.com/echovault/echovault/src/server/aof/log/store.go (27.5%)</option>
+				<option value="file27">github.com/echovault/echovault/src/server/aof/log/store.go (26.4%)</option>
 				
-				<option value="file28">github.com/echovault/echovault/src/server/aof/preamble/store.go (36.0%)</option>
+				<option value="file28">github.com/echovault/echovault/src/server/aof/preamble/store.go (34.6%)</option>
 				
 				<option value="file29">github.com/echovault/echovault/src/server/cluster.go (6.2%)</option>
 				
 				<option value="file30">github.com/echovault/echovault/src/server/keyspace.go (67.5%)</option>
 				
-				<option value="file31">github.com/echovault/echovault/src/server/modules.go (2.3%)</option>
+				<option value="file31">github.com/echovault/echovault/src/server/modules.go (2.2%)</option>
 				
-				<option value="file32">github.com/echovault/echovault/src/server/server.go (3.9%)</option>
+				<option value="file32">github.com/echovault/echovault/src/server/server.go (3.8%)</option>
 				
 				<option value="file33">github.com/echovault/echovault/src/server/snapshot/snapshot.go (1.6%)</option>
 				
@@ -127,7 +127,7 @@
 				
 				<option value="file35">github.com/echovault/echovault/src/utils/mock.go (0.0%)</option>
 				
-				<option value="file36">github.com/echovault/echovault/src/utils/utils.go (22.7%)</option>
+				<option value="file36">github.com/echovault/echovault/src/utils/utils.go (19.0%)</option>
 				
 				</select>
 			</div>
@@ -204,6 +204,7 @@ import (
         "github.com/echovault/echovault/src/utils"
         "github.com/hashicorp/memberlist"
         "github.com/hashicorp/raft"
+        "log"
         "time"
 )
 
@@ -276,14 +277,12 @@ func (delegate *Delegate) NotifyMsg(msgBytes []byte) <span class="cov0" title="0
 
                 cmd, err := utils.Decode(msg.Content)
                 if err != nil </span><span class="cov0" title="0">{
-                        // TODO: Log error to configured logger
-                        fmt.Println(err)
+                        log.Println(err)
                         return
                 }</span>
 
                 <span class="cov0" title="0">if _, err := delegate.options.applyMutate(ctx, cmd); err != nil </span><span class="cov0" title="0">{
-                        // TODO: Log error to configured logger
-                        fmt.Println(err)
+                        log.Println(err)
                 }</span>
         }
 }
@@ -507,7 +506,10 @@ import (
         "errors"
         "fmt"
         "github.com/echovault/echovault/src/utils"
+        "github.com/gobwas/glob"
         "net"
+        "slices"
+        "strings"
 )
 
 func handleGetAllCommands(ctx context.Context, cmd []string, server utils.Server, _ *net.Conn) ([]byte, error) <span class="cov8" title="1">{
@@ -533,27 +535,139 @@ func handleGetAllCommands(ctx context.Context, cmd []string, server utils.Server
                         continue</span>
                 }
                 // There are sub-commands
-                <span class="cov0" title="0">for _, sc := range c.SubCommands </span><span class="cov0" title="0">{
+                <span class="cov8" title="1">for _, sc := range c.SubCommands </span><span class="cov8" title="1">{
                         res += "*6\r\n"
                         // Command name
                         command := fmt.Sprintf("%s %s", c.Command, sc.Command)
                         res += fmt.Sprintf("+command\r\n*1\r\n$%d\r\n%s\r\n", len(command), command)
                         // Command categories
                         res += fmt.Sprintf("+categories\r\n*%d\r\n", len(sc.Categories))
-                        for _, category := range sc.Categories </span><span class="cov0" title="0">{
+                        for _, category := range sc.Categories </span><span class="cov8" title="1">{
                                 res += fmt.Sprintf("$%d\r\n%s\r\n", len(category), category)
                         }</span>
                         // Description
-                        <span class="cov0" title="0">res += fmt.Sprintf("+description\r\n*1\r\n$%d\r\n%s\r\n", len(sc.Description), sc.Description)
+                        <span class="cov8" title="1">res += fmt.Sprintf("+description\r\n*1\r\n$%d\r\n%s\r\n", len(sc.Description), sc.Description)
 
                         commandCount += 1</span>
                 }
         }
 
-        <span class="cov8" title="1">res = fmt.Sprintf("*%d\r\n%s\r\n", commandCount, res)
+        <span class="cov8" title="1">res = fmt.Sprintf("*%d\r\n%s", commandCount, res)
 
         return []byte(res), nil</span>
 }
+
+func handleCommandCount(ctx context.Context, cmd []string, server utils.Server, _ *net.Conn) ([]byte, error) <span class="cov0" title="0">{
+        var count int
+
+        commands := server.GetAllCommands(ctx)
+        for _, command := range commands </span><span class="cov0" title="0">{
+                if command.SubCommands != nil &amp;&amp; len(command.SubCommands) &gt; 0 </span><span class="cov0" title="0">{
+                        for _, _ = range command.SubCommands </span><span class="cov0" title="0">{
+                                count += 1
+                        }</span>
+                        <span class="cov0" title="0">continue</span>
+                }
+                <span class="cov0" title="0">count += 1</span>
+        }
+
+        <span class="cov0" title="0">return []byte(fmt.Sprintf(":%d\r\n", count)), nil</span>
+}
+
+func handleCommandList(ctx context.Context, cmd []string, server utils.Server, _ *net.Conn) ([]byte, error) <span class="cov0" title="0">{
+        switch len(cmd) </span>{
+        case 2:<span class="cov0" title="0">
+                // Command is COMMAND LIST
+                var count int
+                var res string
+                commands := server.GetAllCommands(ctx)
+                for _, command := range commands </span><span class="cov0" title="0">{
+                        if command.SubCommands != nil &amp;&amp; len(command.SubCommands) &gt; 0 </span><span class="cov0" title="0">{
+                                for _, subcommand := range command.SubCommands </span><span class="cov0" title="0">{
+                                        comm := fmt.Sprintf("%s %s", command.Command, subcommand.Command)
+                                        res += fmt.Sprintf("$%d\r\n%s\r\n", len(comm), comm)
+                                        count += 1
+                                }</span>
+                                <span class="cov0" title="0">continue</span>
+                        }
+                        <span class="cov0" title="0">res += fmt.Sprintf("$%d\r\n%s\r\n", len(command.Command), command.Command)
+                        count += 1</span>
+                }
+                <span class="cov0" title="0">res = fmt.Sprintf("*%d\r\n%s", count, res)
+                return []byte(res), nil</span>
+
+        case 5:<span class="cov0" title="0">
+                var count int
+                var res string
+                // Command has filter
+                if !strings.EqualFold("FILTERBY", cmd[2]) </span><span class="cov0" title="0">{
+                        return nil, fmt.Errorf("expected FILTERBY, got %s", strings.ToUpper(cmd[2]))
+                }</span>
+                <span class="cov0" title="0">if strings.EqualFold("ACLCAT", cmd[3]) </span><span class="cov0" title="0">{
+                        // ACL Category filter
+                        commands := server.GetAllCommands(ctx)
+                        category := strings.ToLower(cmd[4])
+                        for _, command := range commands </span><span class="cov0" title="0">{
+                                if command.SubCommands != nil &amp;&amp; len(command.SubCommands) &gt; 0 </span><span class="cov0" title="0">{
+                                        for _, subcommand := range command.SubCommands </span><span class="cov0" title="0">{
+                                                if slices.Contains(subcommand.Categories, category) </span><span class="cov0" title="0">{
+                                                        comm := fmt.Sprintf("%s %s", command.Command, subcommand.Command)
+                                                        res += fmt.Sprintf("$%d\r\n%s\r\n", len(comm), comm)
+                                                        count += 1
+                                                }</span>
+                                        }
+                                        <span class="cov0" title="0">continue</span>
+                                }
+                                <span class="cov0" title="0">if slices.Contains(command.Categories, category) </span><span class="cov0" title="0">{
+                                        res += fmt.Sprintf("$%d\r\n%s\r\n", len(command.Command), command.Command)
+                                        count += 1
+                                }</span>
+                        }
+                } else<span class="cov0" title="0"> if strings.EqualFold("PATTERN", cmd[3]) </span><span class="cov0" title="0">{
+                        // Pattern filter
+                        commands := server.GetAllCommands(ctx)
+                        g := glob.MustCompile(cmd[4])
+                        for _, command := range commands </span><span class="cov0" title="0">{
+                                if command.SubCommands != nil &amp;&amp; len(command.SubCommands) &gt; 0 </span><span class="cov0" title="0">{
+                                        for _, subcommand := range command.SubCommands </span><span class="cov0" title="0">{
+                                                comm := fmt.Sprintf("%s %s", command.Command, subcommand.Command)
+                                                if g.Match(comm) </span><span class="cov0" title="0">{
+                                                        res += fmt.Sprintf("$%d\r\n%s\r\n", len(comm), comm)
+                                                        count += 1
+                                                }</span>
+                                        }
+                                        <span class="cov0" title="0">continue</span>
+                                }
+                                <span class="cov0" title="0">if g.Match(command.Command) </span><span class="cov0" title="0">{
+                                        res += fmt.Sprintf("$%d\r\n%s\r\n", len(command.Command), command.Command)
+                                        count += 1
+                                }</span>
+                        }
+                } else<span class="cov0" title="0"> {
+                        return nil, fmt.Errorf("expected filter to be ACLCAT or PATTERN, got %s", strings.ToUpper(cmd[3]))
+                }</span>
+                <span class="cov0" title="0">res = fmt.Sprintf("*%d\r\n%s", count, res)
+                return []byte(res), nil</span>
+        default:<span class="cov0" title="0">
+                return nil, errors.New(utils.WRONG_ARGS_RESPONSE)</span>
+        }
+}
+
+func handleCommandDocs(ctx context.Context, cmd []string, server utils.Server, _ *net.Conn) ([]byte, error) <span class="cov0" title="0">{
+        return []byte("*0\r\n"), nil
+}</span>
+
+// func handleConfigGet(ctx context.Context, cmd []string, server utils.Server, _ *net.Conn) ([]byte, error) {
+//         return nil, errors.New("command not yet implemented")
+// }
+//
+// func handleConfigRewrite(ctx context.Context, cmd []string, server *utils.Server, _ *net.Conn) ([]byte, error) {
+//         return nil, errors.New("command not yet implemented")
+// }
+//
+// func handleConfigSet(ctx context.Context, cmd []string, server *utils.Server, _ *net.Conn) ([]byte, error) {
+//         return nil, errors.New("command not yet implemented")
+// }
 
 func Commands() []utils.Command <span class="cov8" title="1">{
         return []utils.Command{
@@ -564,6 +678,42 @@ func Commands() []utils.Command <span class="cov8" title="1">{
                         Sync:              false,
                         KeyExtractionFunc: func(cmd []string) ([]string, error) </span><span class="cov0" title="0">{ return []string{}, nil }</span>,
                         HandlerFunc:       handleGetAllCommands,
+                },
+                {
+                        Command:     "command",
+                        Categories:  []string{},
+                        Description: "Commands pertaining to echovault commands",
+                        Sync:        false,
+                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
+                                return []string{}, nil
+                        }</span>,
+                        SubCommands: []utils.SubCommand{
+                                {
+                                        Command:           "docs",
+                                        Categories:        []string{utils.SlowCategory, utils.ConnectionCategory},
+                                        Description:       "Get command documentation",
+                                        Sync:              false,
+                                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{ return []string{}, nil }</span>,
+                                        HandlerFunc:       handleCommandDocs,
+                                },
+                                {
+                                        Command:           "count",
+                                        Categories:        []string{utils.SlowCategory},
+                                        Description:       "Get the dumber of commands in the server",
+                                        Sync:              false,
+                                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{ return []string{}, nil }</span>,
+                                        HandlerFunc:       handleCommandCount,
+                                },
+                                {
+                                        Command:    "list",
+                                        Categories: []string{utils.SlowCategory},
+                                        Description: `(COMMAND LIST [FILTERBY &lt;ACLCAT category | PATTERN pattern&gt;]) Get the list of command names.
+Allows for filtering by ACL category or glob pattern.`,
+                                        Sync:              false,
+                                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{ return []string{}, nil }</span>,
+                                        HandlerFunc:       handleCommandList,
+                                },
+                        },
                 },
                 {
                         Command:     "save",
@@ -593,7 +743,7 @@ func Commands() []utils.Command <span class="cov8" title="1">{
                                 if msec == 0 </span><span class="cov0" title="0">{
                                         return nil, errors.New("no snapshot")
                                 }</span>
-                                <span class="cov0" title="0">return []byte(fmt.Sprintf(":%d\r\n\r\n", msec)), nil</span>
+                                <span class="cov0" title="0">return []byte(fmt.Sprintf(":%d\r\n", msec)), nil</span>
                         },
                 },
                 {
@@ -619,6 +769,7 @@ func Commands() []utils.Command <span class="cov8" title="1">{
 
 import (
         "context"
+        "errors"
         "fmt"
         "github.com/echovault/echovault/src/utils"
         "net"
@@ -667,9 +818,7 @@ func handleSetNX(ctx context.Context, cmd []string, server utils.Server, conn *n
         if server.KeyExists(key) </span><span class="cov8" title="1">{
                 return nil, fmt.Errorf("key %s already exists", key)
         }</span>
-        // TODO: Retry CreateKeyAndLock until we manage to obtain the key
-        <span class="cov8" title="1">_, err = server.CreateKeyAndLock(ctx, key)
-        if err != nil </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">if _, err = server.CreateKeyAndLock(ctx, key); err != nil </span><span class="cov0" title="0">{
                 return nil, err
         }</span>
         <span class="cov8" title="1">server.SetValue(ctx, key, utils.AdaptType(cmd[2]))
@@ -731,6 +880,10 @@ func handleMSet(ctx context.Context, cmd []string, server utils.Server, conn *ne
 
         <span class="cov8" title="1">return []byte(utils.OK_RESPONSE), nil</span>
 }
+
+func handleCopy(ctx context.Context, cmd []string, server *utils.Server, _ *net.Conn) ([]byte, error) <span class="cov0" title="0">{
+        return nil, errors.New("command not yet implemented")
+}</span>
 
 func Commands() []utils.Command <span class="cov0" title="0">{
         return []utils.Command{
@@ -814,7 +967,7 @@ func handleGet(ctx context.Context, cmd []string, server utils.Server, conn *net
         <span class="cov8" title="1">key := keys[0]
 
         if !server.KeyExists(key) </span><span class="cov8" title="1">{
-                return []byte("+nil\r\n\r\n"), nil
+                return []byte("$-1\r\n"), nil
         }</span>
 
         <span class="cov8" title="1">_, err = server.KeyRLock(ctx, key)
@@ -825,7 +978,7 @@ func handleGet(ctx context.Context, cmd []string, server utils.Server, conn *net
 
         value := server.GetValue(key)
 
-        return []byte(fmt.Sprintf("+%v\r\n\r\n", value)), nil</span>
+        return []byte(fmt.Sprintf("+%v\r\n", value)), nil</span>
 }
 
 func handleMGet(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
@@ -850,7 +1003,7 @@ func handleMGet(ctx context.Context, cmd []string, server utils.Server, conn *ne
                         <span class="cov8" title="1">locks[key] = true
                         continue</span>
                 }
-                <span class="cov8" title="1">values[key] = "nil"</span>
+                <span class="cov8" title="1">values[key] = ""</span>
         }
         <span class="cov8" title="1">defer func() </span><span class="cov8" title="1">{
                 for key, locked := range locks </span><span class="cov8" title="1">{
@@ -868,12 +1021,14 @@ func handleMGet(ctx context.Context, cmd []string, server utils.Server, conn *ne
         <span class="cov8" title="1">bytes := []byte(fmt.Sprintf("*%d\r\n", len(cmd[1:])))
 
         for _, key := range cmd[1:] </span><span class="cov8" title="1">{
-                bytes = append(bytes, []byte(fmt.Sprintf("$%d\r\n%s\r\n", len(values[key]), values[key]))...)
-        }</span>
+                if values[key] == "" </span><span class="cov8" title="1">{
+                        bytes = append(bytes, []byte("$-1\r\n")...)
+                        continue</span>
+                }
+                <span class="cov8" title="1">bytes = append(bytes, []byte(fmt.Sprintf("$%d\r\n%s\r\n", len(values[key]), values[key]))...)</span>
+        }
 
-        <span class="cov8" title="1">bytes = append(bytes, []byte("\r\n")...)
-
-        return bytes, nil</span>
+        <span class="cov8" title="1">return bytes, nil</span>
 }
 
 func Commands() []utils.Command <span class="cov0" title="0">{
@@ -958,7 +1113,7 @@ func handleHSET(ctx context.Context, cmd []string, server utils.Server, conn *ne
                 }</span>
                 <span class="cov8" title="1">defer server.KeyUnlock(key)
                 server.SetValue(ctx, key, entries)
-                return []byte(fmt.Sprintf(":%d\r\n\r\n", len(entries))), nil</span>
+                return []byte(fmt.Sprintf(":%d\r\n", len(entries))), nil</span>
         }
 
         <span class="cov8" title="1">if _, err = server.KeyLock(ctx, key); err != nil </span><span class="cov0" title="0">{
@@ -985,7 +1140,7 @@ func handleHSET(ctx context.Context, cmd []string, server utils.Server, conn *ne
         }
         <span class="cov8" title="1">server.SetValue(ctx, key, hash)
 
-        return []byte(fmt.Sprintf(":%d\r\n\r\n", count)), nil</span>
+        return []byte(fmt.Sprintf(":%d\r\n", count)), nil</span>
 }
 
 func handleHGET(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
@@ -998,7 +1153,7 @@ func handleHGET(ctx context.Context, cmd []string, server utils.Server, conn *ne
         fields := cmd[2:]
 
         if !server.KeyExists(key) </span><span class="cov8" title="1">{
-                return []byte("$-1\r\n\r\n"), nil
+                return []byte("$-1\r\n"), nil
         }</span>
 
         <span class="cov8" title="1">if _, err = server.KeyRLock(ctx, key); err != nil </span><span class="cov0" title="0">{
@@ -1035,9 +1190,8 @@ func handleHGET(ctx context.Context, cmd []string, server utils.Server, conn *ne
                 }
                 <span class="cov0" title="0">res += fmt.Sprintf("$-1\r\n")</span>
         }
-        <span class="cov8" title="1">res += "\r\n"
 
-        return []byte(res), nil</span>
+        <span class="cov8" title="1">return []byte(res), nil</span>
 }
 
 func handleHSTRLEN(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
@@ -1050,7 +1204,7 @@ func handleHSTRLEN(ctx context.Context, cmd []string, server utils.Server, conn 
         fields := cmd[2:]
 
         if !server.KeyExists(key) </span><span class="cov8" title="1">{
-                return []byte("$-1\r\n\r\n"), nil
+                return []byte("$-1\r\n"), nil
         }</span>
 
         <span class="cov8" title="1">if _, err = server.KeyRLock(ctx, key); err != nil </span><span class="cov0" title="0">{
@@ -1087,9 +1241,8 @@ func handleHSTRLEN(ctx context.Context, cmd []string, server utils.Server, conn 
                 }
                 <span class="cov0" title="0">res += ":0\r\n"</span>
         }
-        <span class="cov8" title="1">res += "\r\n"
 
-        return []byte(res), nil</span>
+        <span class="cov8" title="1">return []byte(res), nil</span>
 }
 
 func handleHVALS(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
@@ -1101,7 +1254,7 @@ func handleHVALS(ctx context.Context, cmd []string, server utils.Server, conn *n
         <span class="cov8" title="1">key := keys[0]
 
         if !server.KeyExists(key) </span><span class="cov8" title="1">{
-                return []byte("*0\r\n\r\n"), nil
+                return []byte("*0\r\n"), nil
         }</span>
 
         <span class="cov8" title="1">if _, err = server.KeyRLock(ctx, key); err != nil </span><span class="cov0" title="0">{
@@ -1129,9 +1282,8 @@ func handleHVALS(ctx context.Context, cmd []string, server utils.Server, conn *n
                         res += fmt.Sprintf(":%d\r\n", d)
                 }</span>
         }
-        <span class="cov8" title="1">res += "\r\n"
 
-        return []byte(res), nil</span>
+        <span class="cov8" title="1">return []byte(res), nil</span>
 }
 
 func handleHRANDFIELD(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
@@ -1149,7 +1301,7 @@ func handleHRANDFIELD(ctx context.Context, cmd []string, server utils.Server, co
                         return nil, errors.New("count must be an integer")
                 }</span>
                 <span class="cov8" title="1">if c == 0 </span><span class="cov0" title="0">{
-                        return []byte("*0\r\n\r\n"), nil
+                        return []byte("*0\r\n"), nil
                 }</span>
                 <span class="cov8" title="1">count = c</span>
         }
@@ -1164,7 +1316,7 @@ func handleHRANDFIELD(ctx context.Context, cmd []string, server utils.Server, co
         }
 
         <span class="cov8" title="1">if !server.KeyExists(key) </span><span class="cov0" title="0">{
-                return []byte("*0\r\n\r\n"), nil
+                return []byte("*0\r\n"), nil
         }</span>
 
         <span class="cov8" title="1">if _, err = server.KeyRLock(ctx, key); err != nil </span><span class="cov0" title="0">{
@@ -1201,8 +1353,7 @@ func handleHRANDFIELD(ctx context.Context, cmd []string, server utils.Server, co
                                 }
                         }
                 }
-                <span class="cov8" title="1">res += "\r\n"
-                return []byte(res), nil</span>
+                <span class="cov8" title="1">return []byte(res), nil</span>
         }
 
         // Get all the fields
@@ -1241,15 +1392,14 @@ func handleHRANDFIELD(ctx context.Context, cmd []string, server utils.Server, co
                                 res += fmt.Sprintf("$%d\r\n%s\r\n", len(fs), fs)
                                 continue</span>
                         }
-                        <span class="cov0" title="0">if d, ok := hash[field].(int); ok </span><span class="cov0" title="0">{
+                        <span class="cov8" title="1">if d, ok := hash[field].(int); ok </span><span class="cov8" title="1">{
                                 res += fmt.Sprintf(":%d\r\n", d)
                                 continue</span>
                         }
                 }
         }
-        <span class="cov8" title="1">res += "\r\n"
 
-        return []byte(res), nil</span>
+        <span class="cov8" title="1">return []byte(res), nil</span>
 }
 
 func handleHLEN(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
@@ -1261,7 +1411,7 @@ func handleHLEN(ctx context.Context, cmd []string, server utils.Server, conn *ne
         <span class="cov8" title="1">key := keys[0]
 
         if !server.KeyExists(key) </span><span class="cov8" title="1">{
-                return []byte(":0\r\n\r\n"), nil
+                return []byte(":0\r\n"), nil
         }</span>
 
         <span class="cov8" title="1">if _, err = server.KeyRLock(ctx, key); err != nil </span><span class="cov0" title="0">{
@@ -1274,7 +1424,7 @@ func handleHLEN(ctx context.Context, cmd []string, server utils.Server, conn *ne
                 return nil, fmt.Errorf("value at %s is not a hash", key)
         }</span>
 
-        <span class="cov8" title="1">return []byte(fmt.Sprintf(":%d\r\n\r\n", len(hash))), nil</span>
+        <span class="cov8" title="1">return []byte(fmt.Sprintf(":%d\r\n", len(hash))), nil</span>
 }
 
 func handleHKEYS(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
@@ -1286,7 +1436,7 @@ func handleHKEYS(ctx context.Context, cmd []string, server utils.Server, conn *n
         <span class="cov8" title="1">key := keys[0]
 
         if !server.KeyExists(key) </span><span class="cov8" title="1">{
-                return []byte("*0\r\n\r\n"), nil
+                return []byte("*0\r\n"), nil
         }</span>
 
         <span class="cov8" title="1">if _, err = server.KeyRLock(ctx, key); err != nil </span><span class="cov0" title="0">{
@@ -1303,9 +1453,8 @@ func handleHKEYS(ctx context.Context, cmd []string, server utils.Server, conn *n
         for field, _ := range hash </span><span class="cov8" title="1">{
                 res += fmt.Sprintf("$%d\r\n%s\r\n", len(field), field)
         }</span>
-        <span class="cov8" title="1">res += "\r\n"
 
-        return []byte(res), nil</span>
+        <span class="cov8" title="1">return []byte(res), nil</span>
 }
 
 func handleHINCRBY(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
@@ -1343,11 +1492,11 @@ func handleHINCRBY(ctx context.Context, cmd []string, server utils.Server, conn 
                 if strings.EqualFold(cmd[0], "hincrbyfloat") </span><span class="cov8" title="1">{
                         hash[field] = floatIncrement
                         server.SetValue(ctx, key, hash)
-                        return []byte(fmt.Sprintf("+%s\r\n\r\n", strconv.FormatFloat(floatIncrement, 'f', -1, 64))), nil
+                        return []byte(fmt.Sprintf("+%s\r\n", strconv.FormatFloat(floatIncrement, 'f', -1, 64))), nil
                 }</span> else<span class="cov8" title="1"> {
                         hash[field] = intIncrement
                         server.SetValue(ctx, key, hash)
-                        return []byte(fmt.Sprintf(":%d\r\n\r\n", intIncrement)), nil
+                        return []byte(fmt.Sprintf(":%d\r\n", intIncrement)), nil
                 }</span>
         }
 
@@ -1387,11 +1536,11 @@ func handleHINCRBY(ctx context.Context, cmd []string, server utils.Server, conn 
         <span class="cov8" title="1">server.SetValue(ctx, key, hash)
 
         if f, ok := hash[field].(float64); ok </span><span class="cov8" title="1">{
-                return []byte(fmt.Sprintf("+%s\r\n\r\n", strconv.FormatFloat(f, 'f', -1, 64))), nil
+                return []byte(fmt.Sprintf("+%s\r\n", strconv.FormatFloat(f, 'f', -1, 64))), nil
         }</span>
 
         <span class="cov8" title="1">i, _ := hash[field].(int)
-        return []byte(fmt.Sprintf(":%d\r\n\r\n", i)), nil</span>
+        return []byte(fmt.Sprintf(":%d\r\n", i)), nil</span>
 }
 
 func handleHGETALL(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
@@ -1403,7 +1552,7 @@ func handleHGETALL(ctx context.Context, cmd []string, server utils.Server, conn 
         <span class="cov8" title="1">key := keys[0]
 
         if !server.KeyExists(key) </span><span class="cov8" title="1">{
-                return []byte("*0\r\n\r\n"), nil
+                return []byte("*0\r\n"), nil
         }</span>
 
         <span class="cov8" title="1">if _, err = server.KeyRLock(ctx, key); err != nil </span><span class="cov0" title="0">{
@@ -1430,9 +1579,8 @@ func handleHGETALL(ctx context.Context, cmd []string, server utils.Server, conn 
                         res += fmt.Sprintf(":%d\r\n", d)
                 }</span>
         }
-        <span class="cov8" title="1">res += "\r\n"
 
-        return []byte(res), nil</span>
+        <span class="cov8" title="1">return []byte(res), nil</span>
 }
 
 func handleHEXISTS(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
@@ -1445,7 +1593,7 @@ func handleHEXISTS(ctx context.Context, cmd []string, server utils.Server, conn 
         field := cmd[2]
 
         if !server.KeyExists(key) </span><span class="cov8" title="1">{
-                return []byte(":0\r\n\r\n"), nil
+                return []byte(":0\r\n"), nil
         }</span>
 
         <span class="cov8" title="1">if _, err = server.KeyRLock(ctx, key); err != nil </span><span class="cov0" title="0">{
@@ -1459,10 +1607,10 @@ func handleHEXISTS(ctx context.Context, cmd []string, server utils.Server, conn 
         }</span>
 
         <span class="cov8" title="1">if hash[field] != nil </span><span class="cov8" title="1">{
-                return []byte(":1\r\n\r\n"), nil
+                return []byte(":1\r\n"), nil
         }</span>
 
-        <span class="cov0" title="0">return []byte(":0\r\n\r\n"), nil</span>
+        <span class="cov0" title="0">return []byte(":0\r\n"), nil</span>
 }
 
 func handleHDEL(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
@@ -1475,7 +1623,7 @@ func handleHDEL(ctx context.Context, cmd []string, server utils.Server, conn *ne
         fields := cmd[2:]
 
         if !server.KeyExists(key) </span><span class="cov8" title="1">{
-                return []byte(":0\r\n\r\n"), nil
+                return []byte(":0\r\n"), nil
         }</span>
 
         <span class="cov8" title="1">if _, err = server.KeyLock(ctx, key); err != nil </span><span class="cov0" title="0">{
@@ -1499,7 +1647,7 @@ func handleHDEL(ctx context.Context, cmd []string, server utils.Server, conn *ne
 
         <span class="cov8" title="1">server.SetValue(ctx, key, hash)
 
-        return []byte(fmt.Sprintf(":%d\r\n\r\n", count)), nil</span>
+        return []byte(fmt.Sprintf(":%d\r\n", count)), nil</span>
 }
 
 func Commands() []utils.Command <span class="cov0" title="0">{
@@ -1721,7 +1869,7 @@ import (
         "strings"
 )
 
-func handleLLen(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
+func handleLLen(ctx context.Context, cmd []string, server utils.Server, _ *net.Conn) ([]byte, error) <span class="cov8" title="1">{
         keys, err := llenKeyFunc(cmd)
         if err != nil </span><span class="cov8" title="1">{
                 return nil, err
@@ -1731,7 +1879,7 @@ func handleLLen(ctx context.Context, cmd []string, server utils.Server, conn *ne
 
         if !server.KeyExists(key) </span><span class="cov8" title="1">{
                 // If key does not exist, return 0
-                return []byte(":0\r\n\r\n"), nil
+                return []byte(":0\r\n"), nil
         }</span>
 
         <span class="cov8" title="1">if _, err = server.KeyRLock(ctx, key); err != nil </span><span class="cov0" title="0">{
@@ -1740,7 +1888,7 @@ func handleLLen(ctx context.Context, cmd []string, server utils.Server, conn *ne
         <span class="cov8" title="1">defer server.KeyRUnlock(key)
 
         if list, ok := server.GetValue(key).([]interface{}); ok </span><span class="cov8" title="1">{
-                return []byte(fmt.Sprintf(":%d\r\n\r\n", len(list))), nil
+                return []byte(fmt.Sprintf(":%d\r\n", len(list))), nil
         }</span>
 
         <span class="cov8" title="1">return nil, errors.New("LLEN command on non-list item")</span>
@@ -1777,7 +1925,7 @@ func handleLIndex(ctx context.Context, cmd []string, server utils.Server, conn *
                 return nil, errors.New("index must be within list range")
         }</span>
 
-        <span class="cov8" title="1">return []byte(fmt.Sprintf("+%s\r\n\r\n", list[index])), nil</span>
+        <span class="cov8" title="1">return []byte(fmt.Sprintf("+%s\r\n", list[index])), nil</span>
 }
 
 func handleLRange(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
@@ -1827,8 +1975,7 @@ func handleLRange(ctx context.Context, cmd []string, server utils.Server, conn *
                         str := fmt.Sprintf("%v", list[i])
                         bytes = append(bytes, []byte("$"+fmt.Sprint(len(str))+"\r\n"+str+"\r\n")...)
                 }</span>
-                <span class="cov8" title="1">bytes = append(bytes, []byte("\r\n")...)
-                return bytes, nil</span>
+                <span class="cov8" title="1">return bytes, nil</span>
         }
 
         // Make sure start and end are not equal to each other
@@ -1855,12 +2002,9 @@ func handleLRange(ctx context.Context, cmd []string, server utils.Server, conn *
                 }</span> else<span class="cov8" title="1"> {
                         i--
                 }</span>
-
         }
 
-        <span class="cov8" title="1">bytes = append(bytes, []byte("\r\n")...)
-
-        return bytes, nil</span>
+        <span class="cov8" title="1">return bytes, nil</span>
 }
 
 func handleLSet(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
@@ -2087,7 +2231,6 @@ func handleLPush(ctx context.Context, cmd []string, server utils.Server, conn *n
                 case "lpushx":<span class="cov8" title="1">
                         return nil, errors.New("LPUSHX command on non-list item")</span>
                 default:<span class="cov8" title="1">
-                        // TODO: Retry CreateKeyAndLock until we obtain the key lock
                         if _, err = server.CreateKeyAndLock(ctx, key); err != nil </span><span class="cov0" title="0">{
                                 return nil, err
                         }</span>
@@ -2130,7 +2273,6 @@ func handleRPush(ctx context.Context, cmd []string, server utils.Server, conn *n
                 case "rpushx":<span class="cov8" title="1">
                         return nil, errors.New("RPUSHX command on non-list item")</span>
                 default:<span class="cov8" title="1">
-                        // TODO: Retry CreateKeyAndLock until we managed to obtain the key
                         if _, err = server.CreateKeyAndLock(ctx, key); err != nil </span><span class="cov0" title="0">{
                                 return nil, err
                         }</span>
@@ -2180,10 +2322,10 @@ func handlePop(ctx context.Context, cmd []string, server utils.Server, conn *net
         <span class="cov8" title="1">switch strings.ToLower(cmd[0]) </span>{
         default:<span class="cov8" title="1">
                 server.SetValue(ctx, key, list[1:])
-                return []byte(fmt.Sprintf("+%v\r\n\r\n", list[0])), nil</span>
+                return []byte(fmt.Sprintf("+%v\r\n", list[0])), nil</span>
         case "rpop":<span class="cov8" title="1">
                 server.SetValue(ctx, key, list[:len(list)-1])
-                return []byte(fmt.Sprintf("+%v\r\n\r\n", list[len(list)-1])), nil</span>
+                return []byte(fmt.Sprintf("+%v\r\n", list[len(list)-1])), nil</span>
         }
 }
 
@@ -2390,9 +2532,9 @@ func handlePing(ctx context.Context, cmd []string, server utils.Server, conn *ne
         default:<span class="cov8" title="1">
                 return nil, errors.New(utils.WRONG_ARGS_RESPONSE)</span>
         case 1:<span class="cov8" title="1">
-                return []byte("+PONG\r\n\r\n"), nil</span>
+                return []byte("+PONG\r\n"), nil</span>
         case 2:<span class="cov8" title="1">
-                return []byte(fmt.Sprintf("$%d\r\n%s\r\n\r\n", len(cmd[1]), cmd[1])), nil</span>
+                return []byte(fmt.Sprintf("$%d\r\n%s\r\n", len(cmd[1]), cmd[1])), nil</span>
         }
 }
 
@@ -2407,18 +2549,6 @@ func Commands() []utils.Command <span class="cov0" title="0">{
                                 return []string{}, nil
                         }</span>,
                         HandlerFunc: handlePing,
-                },
-                {
-                        Command:     "ack",
-                        Categories:  []string{},
-                        Description: "",
-                        Sync:        false,
-                        KeyExtractionFunc: func(cmd []string) ([]string, error) <span class="cov0" title="0">{
-                                return []string{}, nil
-                        }</span>,
-                        HandlerFunc: func(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov0" title="0">{
-                                return []byte("$-1\r\n\r\n"), nil
-                        }</span>,
                 },
         }
 }
@@ -2453,7 +2583,7 @@ func handleSADD(ctx context.Context, cmd []string, server utils.Server, conn *ne
                 }</span>
                 <span class="cov8" title="1">server.SetValue(ctx, key, set)
                 server.KeyUnlock(key)
-                return []byte(fmt.Sprintf(":%d\r\n\r\n", len(cmd[2:]))), nil</span>
+                return []byte(fmt.Sprintf(":%d\r\n", len(cmd[2:]))), nil</span>
         }
 
         <span class="cov8" title="1">if _, err = server.KeyLock(ctx, key); err != nil </span><span class="cov0" title="0">{
@@ -2468,7 +2598,7 @@ func handleSADD(ctx context.Context, cmd []string, server utils.Server, conn *ne
 
         <span class="cov8" title="1">count := set.Add(cmd[2:])
 
-        return []byte(fmt.Sprintf(":%d\r\n\r\n", count)), nil</span>
+        return []byte(fmt.Sprintf(":%d\r\n", count)), nil</span>
 }
 
 func handleSCARD(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
@@ -2480,7 +2610,7 @@ func handleSCARD(ctx context.Context, cmd []string, server utils.Server, conn *n
         <span class="cov8" title="1">key := keys[0]
 
         if !server.KeyExists(key) </span><span class="cov8" title="1">{
-                return []byte(fmt.Sprintf(":0\r\n\r\n")), nil
+                return []byte(fmt.Sprintf(":0\r\n")), nil
         }</span>
 
         <span class="cov8" title="1">if _, err = server.KeyRLock(ctx, key); err != nil </span><span class="cov0" title="0">{
@@ -2495,7 +2625,7 @@ func handleSCARD(ctx context.Context, cmd []string, server utils.Server, conn *n
 
         <span class="cov8" title="1">cardinality := set.Cardinality()
 
-        return []byte(fmt.Sprintf(":%d\r\n\r\n", cardinality)), nil</span>
+        return []byte(fmt.Sprintf(":%d\r\n", cardinality)), nil</span>
 }
 
 func handleSDIFF(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
@@ -2552,7 +2682,7 @@ func handleSDIFF(ctx context.Context, cmd []string, server utils.Server, conn *n
         for i, e := range elems </span><span class="cov8" title="1">{
                 res = fmt.Sprintf("%s\r\n$%d\r\n%s", res, len(e), e)
                 if i == len(elems)-1 </span><span class="cov8" title="1">{
-                        res += "\r\n\r\n"
+                        res += "\r\n"
                 }</span>
         }
 
@@ -2611,7 +2741,7 @@ func handleSDIFFSTORE(ctx context.Context, cmd []string, server utils.Server, co
         <span class="cov8" title="1">diff := baseSet.Subtract(sets)
         elems := diff.GetAll()
 
-        res := fmt.Sprintf(":%d\r\n\r\n", len(elems))
+        res := fmt.Sprintf(":%d\r\n", len(elems))
 
         if server.KeyExists(destination) </span><span class="cov0" title="0">{
                 if _, err = server.KeyLock(ctx, destination); err != nil </span><span class="cov0" title="0">{
@@ -2649,7 +2779,7 @@ func handleSINTER(ctx context.Context, cmd []string, server utils.Server, conn *
         <span class="cov8" title="1">for _, key := range keys[0:] </span><span class="cov8" title="1">{
                 if !server.KeyExists(key) </span><span class="cov8" title="1">{
                         // If key does not exist, then there is no intersection
-                        return []byte("*0\r\n\r\n"), nil
+                        return []byte("*0\r\n"), nil
                 }</span>
                 <span class="cov8" title="1">if _, err = server.KeyRLock(ctx, key); err != nil </span><span class="cov0" title="0">{
                         return nil, err
@@ -2679,7 +2809,7 @@ func handleSINTER(ctx context.Context, cmd []string, server utils.Server, conn *
         for i, e := range elems </span><span class="cov8" title="1">{
                 res = fmt.Sprintf("%s\r\n$%d\r\n%s", res, len(e), e)
                 if i == len(elems)-1 </span><span class="cov8" title="1">{
-                        res += "\r\n\r\n"
+                        res += "\r\n"
                 }</span>
         }
 
@@ -2725,7 +2855,7 @@ func handleSINTERCARD(ctx context.Context, cmd []string, server utils.Server, co
         <span class="cov8" title="1">for _, key := range keys </span><span class="cov8" title="1">{
                 if !server.KeyExists(key) </span><span class="cov8" title="1">{
                         // If key does not exist, then there is no intersection
-                        return []byte(":0\r\n\r\n"), nil
+                        return []byte(":0\r\n"), nil
                 }</span>
                 <span class="cov8" title="1">if _, err = server.KeyRLock(ctx, key); err != nil </span><span class="cov0" title="0">{
                         return nil, err
@@ -2750,7 +2880,7 @@ func handleSINTERCARD(ctx context.Context, cmd []string, server utils.Server, co
 
         <span class="cov8" title="1">intersect, _ := Intersection(limit, sets...)
 
-        return []byte(fmt.Sprintf(":%d\r\n\r\n", intersect.Cardinality())), nil</span>
+        return []byte(fmt.Sprintf(":%d\r\n", intersect.Cardinality())), nil</span>
 }
 
 func handleSINTERSTORE(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
@@ -2771,7 +2901,7 @@ func handleSINTERSTORE(ctx context.Context, cmd []string, server utils.Server, c
         <span class="cov8" title="1">for _, key := range keys[1:] </span><span class="cov8" title="1">{
                 if !server.KeyExists(key) </span><span class="cov8" title="1">{
                         // If key does not exist, then there is no intersection
-                        return []byte(":0\r\n\r\n"), nil
+                        return []byte(":0\r\n"), nil
                 }</span>
                 <span class="cov8" title="1">if _, err = server.KeyRLock(ctx, key); err != nil </span><span class="cov0" title="0">{
                         return nil, err
@@ -2806,7 +2936,7 @@ func handleSINTERSTORE(ctx context.Context, cmd []string, server utils.Server, c
         <span class="cov8" title="1">server.SetValue(ctx, destination, intersect)
         server.KeyUnlock(destination)
 
-        return []byte(fmt.Sprintf(":%d\r\n\r\n", intersect.Cardinality())), nil</span>
+        return []byte(fmt.Sprintf(":%d\r\n", intersect.Cardinality())), nil</span>
 }
 
 func handleSISMEMBER(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
@@ -2818,7 +2948,7 @@ func handleSISMEMBER(ctx context.Context, cmd []string, server utils.Server, con
         <span class="cov8" title="1">key := keys[0]
 
         if !server.KeyExists(key) </span><span class="cov0" title="0">{
-                return []byte(":0\r\n\r\n"), nil
+                return []byte(":0\r\n"), nil
         }</span>
 
         <span class="cov8" title="1">if _, err = server.KeyRLock(ctx, key); err != nil </span><span class="cov0" title="0">{
@@ -2832,10 +2962,10 @@ func handleSISMEMBER(ctx context.Context, cmd []string, server utils.Server, con
         }</span>
 
         <span class="cov8" title="1">if !set.Contains(cmd[2]) </span><span class="cov8" title="1">{
-                return []byte(":0\r\n\r\n"), nil
+                return []byte(":0\r\n"), nil
         }</span>
 
-        <span class="cov8" title="1">return []byte(":1\r\n\r\n"), nil</span>
+        <span class="cov8" title="1">return []byte(":1\r\n"), nil</span>
 }
 
 func handleSMEMBERS(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
@@ -2847,7 +2977,7 @@ func handleSMEMBERS(ctx context.Context, cmd []string, server utils.Server, conn
         <span class="cov8" title="1">key := keys[0]
 
         if !server.KeyExists(key) </span><span class="cov8" title="1">{
-                return []byte("*0\r\n\r\n"), nil
+                return []byte("*0\r\n"), nil
         }</span>
 
         <span class="cov8" title="1">if _, err = server.KeyRLock(ctx, key); err != nil </span><span class="cov0" title="0">{
@@ -2866,7 +2996,7 @@ func handleSMEMBERS(ctx context.Context, cmd []string, server utils.Server, conn
         for i, e := range elems </span><span class="cov8" title="1">{
                 res = fmt.Sprintf("%s\r\n$%d\r\n%s", res, len(e), e)
                 if i == len(elems)-1 </span><span class="cov8" title="1">{
-                        res += "\r\n\r\n"
+                        res += "\r\n"
                 }</span>
         }
 
@@ -2887,7 +3017,7 @@ func handleSMISMEMBER(ctx context.Context, cmd []string, server utils.Server, co
                 for i, _ := range members </span><span class="cov8" title="1">{
                         res = fmt.Sprintf("%s\r\n:0", res)
                         if i == len(members)-1 </span><span class="cov8" title="1">{
-                                res += "\r\n\r\n"
+                                res += "\r\n"
                         }</span>
                 }
                 <span class="cov8" title="1">return []byte(res), nil</span>
@@ -2911,7 +3041,7 @@ func handleSMISMEMBER(ctx context.Context, cmd []string, server utils.Server, co
                         res += "\r\n:0"
                 }</span>
         }
-        <span class="cov8" title="1">res += "\r\n\r\n"
+        <span class="cov8" title="1">res += "\r\n"
 
         return []byte(res), nil</span>
 }
@@ -2927,7 +3057,7 @@ func handleSMOVE(ctx context.Context, cmd []string, server utils.Server, conn *n
         member := cmd[3]
 
         if !server.KeyExists(source) </span><span class="cov0" title="0">{
-                return []byte(":0\r\n\r\n"), nil
+                return []byte(":0\r\n"), nil
         }</span>
 
         <span class="cov8" title="1">if _, err = server.KeyLock(ctx, source); err != nil </span><span class="cov0" title="0">{
@@ -2965,7 +3095,7 @@ func handleSMOVE(ctx context.Context, cmd []string, server utils.Server, conn *n
 
         <span class="cov8" title="1">res := sourceSet.Move(destinationSet, member)
 
-        return []byte(fmt.Sprintf(":%d\r\n\r\n", res)), nil</span>
+        return []byte(fmt.Sprintf(":%d\r\n", res)), nil</span>
 }
 
 func handleSPOP(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
@@ -2986,7 +3116,7 @@ func handleSPOP(ctx context.Context, cmd []string, server utils.Server, conn *ne
         }
 
         <span class="cov8" title="1">if !server.KeyExists(key) </span><span class="cov0" title="0">{
-                return []byte("*-1\r\n\r\n"), nil
+                return []byte("*-1\r\n"), nil
         }</span>
 
         <span class="cov8" title="1">if _, err = server.KeyLock(ctx, key); err != nil </span><span class="cov0" title="0">{
@@ -3005,7 +3135,7 @@ func handleSPOP(ctx context.Context, cmd []string, server utils.Server, conn *ne
         for i, m := range members </span><span class="cov8" title="1">{
                 res = fmt.Sprintf("%s\r\n$%d\r\n%s", res, len(m), m)
                 if i == len(members)-1 </span><span class="cov8" title="1">{
-                        res += "\r\n\r\n"
+                        res += "\r\n"
                 }</span>
         }
 
@@ -3030,7 +3160,7 @@ func handleSRANDMEMBER(ctx context.Context, cmd []string, server utils.Server, c
         }
 
         <span class="cov8" title="1">if !server.KeyExists(key) </span><span class="cov0" title="0">{
-                return []byte("*-1\r\n\r\n"), nil
+                return []byte("*-1\r\n"), nil
         }</span>
 
         <span class="cov8" title="1">if _, err = server.KeyLock(ctx, key); err != nil </span><span class="cov0" title="0">{
@@ -3049,7 +3179,7 @@ func handleSRANDMEMBER(ctx context.Context, cmd []string, server utils.Server, c
         for i, m := range members </span><span class="cov8" title="1">{
                 res = fmt.Sprintf("%s\r\n$%d\r\n%s", res, len(m), m)
                 if i == len(members)-1 </span><span class="cov8" title="1">{
-                        res += "\r\n\r\n"
+                        res += "\r\n"
                 }</span>
         }
 
@@ -3066,7 +3196,7 @@ func handleSREM(ctx context.Context, cmd []string, server utils.Server, conn *ne
         members := cmd[2:]
 
         if !server.KeyExists(key) </span><span class="cov0" title="0">{
-                return []byte(":0\r\n\r\n"), nil
+                return []byte(":0\r\n"), nil
         }</span>
 
         <span class="cov8" title="1">if _, err = server.KeyLock(ctx, key); err != nil </span><span class="cov0" title="0">{
@@ -3081,7 +3211,7 @@ func handleSREM(ctx context.Context, cmd []string, server utils.Server, conn *ne
 
         <span class="cov8" title="1">count := set.Remove(members)
 
-        return []byte(fmt.Sprintf(":%d\r\n\r\n", count)), nil</span>
+        return []byte(fmt.Sprintf(":%d\r\n", count)), nil</span>
 }
 
 func handleSUNION(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
@@ -3128,7 +3258,7 @@ func handleSUNION(ctx context.Context, cmd []string, server utils.Server, conn *
         for i, e := range union.GetAll() </span><span class="cov8" title="1">{
                 res = fmt.Sprintf("%s\r\n$%d\r\n%s", res, len(e), e)
                 if i == len(union.GetAll())-1 </span><span class="cov8" title="1">{
-                        res += "\r\n\r\n"
+                        res += "\r\n"
                 }</span>
         }
 
@@ -3189,7 +3319,7 @@ func handleSUNIONSTORE(ctx context.Context, cmd []string, server utils.Server, c
         <span class="cov8" title="1">defer server.KeyUnlock(destination)
 
         server.SetValue(ctx, destination, union)
-        return []byte(fmt.Sprintf(":%d\r\n\r\n", union.Cardinality())), nil</span>
+        return []byte(fmt.Sprintf(":%d\r\n", union.Cardinality())), nil</span>
 }
 
 func Commands() []utils.Command <span class="cov0" title="0">{
@@ -3538,8 +3668,8 @@ func (set *Set) GetRandom(count int) []string <span class="cov8" title="1">{
                         n = rand.Intn(len(keys))
                         if !slices.Contains(res, keys[n]) </span><span class="cov8" title="1">{
                                 res = append(res, keys[n])
-                                keys = utils.Filter(keys, func(elem string) bool </span><span class="cov8" title="1">{
-                                        return elem != keys[n]
+                                keys = slices.DeleteFunc(keys, func(elem string) bool </span><span class="cov8" title="1">{
+                                        return elem == keys[n]
                                 }</span>)
                                 <span class="cov8" title="1">i++</span>
                         }
@@ -3776,7 +3906,7 @@ func handleZADD(ctx context.Context, cmd []string, server utils.Server, conn *ne
 
         <span class="cov8" title="1">if server.KeyExists(key) </span><span class="cov8" title="1">{
                 // Key exists
-                _, err := server.KeyLock(ctx, key)
+                _, err = server.KeyLock(ctx, key)
                 if err != nil </span><span class="cov0" title="0">{
                         return nil, err
                 }</span>
@@ -3792,10 +3922,10 @@ func handleZADD(ctx context.Context, cmd []string, server utils.Server, conn *ne
                 // If INCR option is provided, return the new score value
                 <span class="cov8" title="1">if incr != nil </span><span class="cov8" title="1">{
                         m := set.Get(members[0].value)
-                        return []byte(fmt.Sprintf("+%f\r\n\r\n", m.score)), nil
+                        return []byte(fmt.Sprintf("+%f\r\n", m.score)), nil
                 }</span>
 
-                <span class="cov8" title="1">return []byte(fmt.Sprintf(":%d\r\n\r\n", count)), nil</span>
+                <span class="cov8" title="1">return []byte(fmt.Sprintf(":%d\r\n", count)), nil</span>
         }
 
         // Key does not exist
@@ -3807,7 +3937,7 @@ func handleZADD(ctx context.Context, cmd []string, server utils.Server, conn *ne
         set := NewSortedSet(members)
         server.SetValue(ctx, key, set)
 
-        return []byte(fmt.Sprintf(":%d\r\n\r\n", set.Cardinality())), nil</span>
+        return []byte(fmt.Sprintf(":%d\r\n", set.Cardinality())), nil</span>
 }
 
 func handleZCARD(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
@@ -3818,7 +3948,7 @@ func handleZCARD(ctx context.Context, cmd []string, server utils.Server, conn *n
         <span class="cov8" title="1">key := keys[0]
 
         if !server.KeyExists(key) </span><span class="cov8" title="1">{
-                return []byte(":0\r\n\r\n"), nil
+                return []byte(":0\r\n"), nil
         }</span>
 
         <span class="cov8" title="1">if _, err = server.KeyRLock(ctx, key); err != nil </span><span class="cov0" title="0">{
@@ -3831,7 +3961,7 @@ func handleZCARD(ctx context.Context, cmd []string, server utils.Server, conn *n
                 return nil, fmt.Errorf("value at %s is not a sorted set", key)
         }</span>
 
-        <span class="cov8" title="1">return []byte(fmt.Sprintf(":%d\r\n\r\n", set.Cardinality())), nil</span>
+        <span class="cov8" title="1">return []byte(fmt.Sprintf(":%d\r\n", set.Cardinality())), nil</span>
 }
 
 func handleZCOUNT(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
@@ -3879,7 +4009,7 @@ func handleZCOUNT(ctx context.Context, cmd []string, server utils.Server, conn *
         }
 
         <span class="cov8" title="1">if !server.KeyExists(key) </span><span class="cov0" title="0">{
-                return []byte(":0\r\n\r\n"), nil
+                return []byte(":0\r\n"), nil
         }</span>
 
         <span class="cov8" title="1">if _, err = server.KeyRLock(ctx, key); err != nil </span><span class="cov0" title="0">{
@@ -3899,7 +4029,7 @@ func handleZCOUNT(ctx context.Context, cmd []string, server utils.Server, conn *
                 }</span>
         }
 
-        <span class="cov8" title="1">return []byte(fmt.Sprintf(":%d\r\n\r\n", len(members))), nil</span>
+        <span class="cov8" title="1">return []byte(fmt.Sprintf(":%d\r\n", len(members))), nil</span>
 }
 
 func handleZLEXCOUNT(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
@@ -3913,7 +4043,7 @@ func handleZLEXCOUNT(ctx context.Context, cmd []string, server utils.Server, con
         maximum := cmd[3]
 
         if !server.KeyExists(key) </span><span class="cov8" title="1">{
-                return []byte(":0\r\n\r\n"), nil
+                return []byte(":0\r\n"), nil
         }</span>
 
         <span class="cov8" title="1">if _, err = server.KeyRLock(ctx, key); err != nil </span><span class="cov0" title="0">{
@@ -3931,7 +4061,7 @@ func handleZLEXCOUNT(ctx context.Context, cmd []string, server utils.Server, con
         // Check if all members has the same score
         for i := 0; i &lt; len(members)-2; i++ </span><span class="cov8" title="1">{
                 if members[i].score != members[i+1].score </span><span class="cov8" title="1">{
-                        return []byte(":0\r\n\r\n"), nil
+                        return []byte(":0\r\n"), nil
                 }</span>
         }
 
@@ -3944,7 +4074,7 @@ func handleZLEXCOUNT(ctx context.Context, cmd []string, server utils.Server, con
                 }</span>
         }
 
-        <span class="cov8" title="1">return []byte(fmt.Sprintf(":%d\r\n\r\n", count)), nil</span>
+        <span class="cov8" title="1">return []byte(fmt.Sprintf(":%d\r\n", count)), nil</span>
 }
 
 func handleZDIFF(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
@@ -3972,7 +4102,7 @@ func handleZDIFF(ctx context.Context, cmd []string, server utils.Server, conn *n
         // Extract base set
         <span class="cov8" title="1">if !server.KeyExists(keys[0]) </span><span class="cov0" title="0">{
                 // If base set does not exist, return an empty array
-                return []byte("*0\r\n\r\n"), nil
+                return []byte("*0\r\n"), nil
         }</span>
         <span class="cov8" title="1">if _, err = server.KeyRLock(ctx, keys[0]); err != nil </span><span class="cov0" title="0">{
                 return nil, err
@@ -4015,7 +4145,7 @@ func handleZDIFF(ctx context.Context, cmd []string, server utils.Server, conn *n
                 }</span>
         }
 
-        <span class="cov8" title="1">res += "\r\n\r\n"
+        <span class="cov8" title="1">res += "\r\n"
 
         return []byte(res), nil</span>
 }
@@ -4040,7 +4170,7 @@ func handleZDIFFSTORE(ctx context.Context, cmd []string, server utils.Server, co
         // Extract base set
         <span class="cov8" title="1">if !server.KeyExists(keys[0]) </span><span class="cov8" title="1">{
                 // If base set does not exist, return 0
-                return []byte(":0\r\n\r\n"), nil
+                return []byte(":0\r\n"), nil
         }</span>
         <span class="cov8" title="1">if _, err = server.KeyRLock(ctx, keys[0]); err != nil </span><span class="cov0" title="0">{
                 return nil, err
@@ -4081,7 +4211,7 @@ func handleZDIFFSTORE(ctx context.Context, cmd []string, server utils.Server, co
 
         server.SetValue(ctx, destination, diff)
 
-        return []byte(fmt.Sprintf(":%d\r\n\r\n", diff.Cardinality())), nil</span>
+        return []byte(fmt.Sprintf(":%d\r\n", diff.Cardinality())), nil</span>
 }
 
 func handleZINCRBY(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
@@ -4121,7 +4251,7 @@ func handleZINCRBY(ctx context.Context, cmd []string, server utils.Server, conn 
                 }</span>
                 <span class="cov8" title="1">server.SetValue(ctx, key, NewSortedSet([]MemberParam{{value: member, score: increment}}))
                 server.KeyUnlock(key)
-                return []byte(fmt.Sprintf("+%s\r\n\r\n", strconv.FormatFloat(float64(increment), 'f', -1, 64))), nil</span>
+                return []byte(fmt.Sprintf("+%s\r\n", strconv.FormatFloat(float64(increment), 'f', -1, 64))), nil</span>
         }
 
         <span class="cov8" title="1">if _, err = server.KeyLock(ctx, key); err != nil </span><span class="cov0" title="0">{
@@ -4141,7 +4271,7 @@ func handleZINCRBY(ctx context.Context, cmd []string, server utils.Server, conn 
                 "incr"); err != nil </span><span class="cov8" title="1">{
                 return nil, err
         }</span>
-        <span class="cov8" title="1">return []byte(fmt.Sprintf("+%s\r\n\r\n",
+        <span class="cov8" title="1">return []byte(fmt.Sprintf("+%s\r\n",
                 strconv.FormatFloat(float64(set.Get(member).score), 'f', -1, 64))), nil</span>
 }
 
@@ -4170,7 +4300,7 @@ func handleZINTER(ctx context.Context, cmd []string, server utils.Server, conn *
         for i := 0; i &lt; len(keys); i++ </span><span class="cov8" title="1">{
                 if !server.KeyExists(keys[i]) </span><span class="cov8" title="1">{
                         // If any of the keys is non-existent, return an empty array as there's no intersect
-                        return []byte("*0\r\n\r\n"), nil
+                        return []byte("*0\r\n"), nil
                 }</span>
                 <span class="cov8" title="1">if _, err = server.KeyRLock(ctx, keys[i]); err != nil </span><span class="cov0" title="0">{
                         return nil, err
@@ -4200,7 +4330,7 @@ func handleZINTER(ctx context.Context, cmd []string, server utils.Server, conn *
                 }
         }
 
-        <span class="cov8" title="1">res += "\r\n\r\n"
+        <span class="cov8" title="1">res += "\r\n"
 
         return []byte(res), nil</span>
 }
@@ -4236,7 +4366,7 @@ func handleZINTERSTORE(ctx context.Context, cmd []string, server utils.Server, c
 
         for i := 0; i &lt; len(keys); i++ </span><span class="cov8" title="1">{
                 if !server.KeyExists(keys[i]) </span><span class="cov8" title="1">{
-                        return []byte(":0\r\n\r\n"), nil
+                        return []byte(":0\r\n"), nil
                 }</span>
                 <span class="cov8" title="1">if _, err = server.KeyRLock(ctx, keys[i]); err != nil </span><span class="cov0" title="0">{
                         return nil, err
@@ -4267,7 +4397,7 @@ func handleZINTERSTORE(ctx context.Context, cmd []string, server utils.Server, c
 
         server.SetValue(ctx, destination, intersect)
 
-        return []byte(fmt.Sprintf(":%d\r\n\r\n", intersect.Cardinality())), nil</span>
+        return []byte(fmt.Sprintf(":%d\r\n", intersect.Cardinality())), nil</span>
 }
 
 func handleZMPOP(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
@@ -4339,13 +4469,13 @@ func handleZMPOP(ctx context.Context, cmd []string, server utils.Server, conn *n
                                 res += fmt.Sprintf("\r\n*2\r\n$%d\r\n%s\r\n+%s", len(m.value), m.value, strconv.FormatFloat(float64(m.score), 'f', -1, 64))
                         }</span>
 
-                        <span class="cov8" title="1">res += "\r\n\r\n"
+                        <span class="cov8" title="1">res += "\r\n"
 
                         return []byte(res), nil</span>
                 }
         }
 
-        <span class="cov0" title="0">return []byte("*0\r\n\r\n"), nil</span>
+        <span class="cov0" title="0">return []byte("*0\r\n"), nil</span>
 }
 
 func handleZPOP(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
@@ -4371,7 +4501,7 @@ func handleZPOP(ctx context.Context, cmd []string, server utils.Server, conn *ne
         }
 
         <span class="cov8" title="1">if !server.KeyExists(key) </span><span class="cov0" title="0">{
-                return []byte("*0\r\n\r\n"), nil
+                return []byte("*0\r\n"), nil
         }</span>
 
         <span class="cov8" title="1">if _, err = server.KeyLock(ctx, key); err != nil </span><span class="cov0" title="0">{
@@ -4394,7 +4524,7 @@ func handleZPOP(ctx context.Context, cmd []string, server utils.Server, conn *ne
                 res += fmt.Sprintf("\r\n*2\r\n$%d\r\n%s\r\n+%s", len(m.value), m.value, strconv.FormatFloat(float64(m.score), 'f', -1, 64))
         }</span>
 
-        <span class="cov8" title="1">res += "\r\n\r\n"
+        <span class="cov8" title="1">res += "\r\n"
 
         return []byte(res), nil</span>
 }
@@ -4408,7 +4538,7 @@ func handleZMSCORE(ctx context.Context, cmd []string, server utils.Server, conn 
         <span class="cov8" title="1">key := keys[0]
 
         if !server.KeyExists(key) </span><span class="cov8" title="1">{
-                return []byte("*0\r\n\r\n"), nil
+                return []byte("*0\r\n"), nil
         }</span>
 
         <span class="cov8" title="1">if _, err = server.KeyRLock(ctx, key); err != nil </span><span class="cov0" title="0">{
@@ -4436,7 +4566,7 @@ func handleZMSCORE(ctx context.Context, cmd []string, server utils.Server, conn 
                 }</span>
         }
 
-        <span class="cov8" title="1">res += "\r\n\r\n"
+        <span class="cov8" title="1">res += "\r\n"
 
         return []byte(res), nil</span>
 }
@@ -4467,7 +4597,7 @@ func handleZRANDMEMBER(ctx context.Context, cmd []string, server utils.Server, c
         }
 
         <span class="cov8" title="1">if !server.KeyExists(key) </span><span class="cov0" title="0">{
-                return []byte("$-1\r\n\r\n"), nil
+                return []byte("$-1\r\n"), nil
         }</span>
 
         <span class="cov8" title="1">if _, err = server.KeyRLock(ctx, key); err != nil </span><span class="cov0" title="0">{
@@ -4491,7 +4621,7 @@ func handleZRANDMEMBER(ctx context.Context, cmd []string, server utils.Server, c
                 }</span>
         }
 
-        <span class="cov8" title="1">res += "\r\n\r\n"
+        <span class="cov8" title="1">res += "\r\n"
 
         return []byte(res), nil</span>
 }
@@ -4511,7 +4641,7 @@ func handleZRANK(ctx context.Context, cmd []string, server utils.Server, conn *n
         }</span>
 
         <span class="cov8" title="1">if !server.KeyExists(key) </span><span class="cov8" title="1">{
-                return []byte("$-1\r\n\r\n"), nil
+                return []byte("$-1\r\n"), nil
         }</span>
 
         <span class="cov8" title="1">if _, err = server.KeyRLock(ctx, key); err != nil </span><span class="cov0" title="0">{
@@ -4536,14 +4666,14 @@ func handleZRANK(ctx context.Context, cmd []string, server utils.Server, conn *n
                 if members[i].value == Value(member) </span><span class="cov8" title="1">{
                         if withscores </span><span class="cov8" title="1">{
                                 score := strconv.FormatFloat(float64(members[i].score), 'f', -1, 64)
-                                return []byte(fmt.Sprintf("*2\r\n:%d\r\n$%d\r\n%s\r\n\r\n", i, len(score), score)), nil
+                                return []byte(fmt.Sprintf("*2\r\n:%d\r\n$%d\r\n%s\r\n", i, len(score), score)), nil
                         }</span> else<span class="cov8" title="1"> {
-                                return []byte(fmt.Sprintf("*1\r\n:%d\r\n\r\n", i)), nil
+                                return []byte(fmt.Sprintf("*1\r\n:%d\r\n", i)), nil
                         }</span>
                 }
         }
 
-        <span class="cov8" title="1">return []byte("$-1\r\n\r\n"), nil</span>
+        <span class="cov8" title="1">return []byte("$-1\r\n"), nil</span>
 }
 
 func handleZREM(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
@@ -4555,7 +4685,7 @@ func handleZREM(ctx context.Context, cmd []string, server utils.Server, conn *ne
         <span class="cov8" title="1">key := keys[0]
 
         if !server.KeyExists(key) </span><span class="cov8" title="1">{
-                return []byte(":0\r\n\r\n"), nil
+                return []byte(":0\r\n"), nil
         }</span>
 
         <span class="cov8" title="1">if _, err = server.KeyLock(ctx, key); err != nil </span><span class="cov0" title="0">{
@@ -4575,7 +4705,7 @@ func handleZREM(ctx context.Context, cmd []string, server utils.Server, conn *ne
                 }</span>
         }
 
-        <span class="cov8" title="1">return []byte(fmt.Sprintf(":%d\r\n\r\n", deletedCount)), nil</span>
+        <span class="cov8" title="1">return []byte(fmt.Sprintf(":%d\r\n", deletedCount)), nil</span>
 }
 
 func handleZSCORE(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
@@ -4587,7 +4717,7 @@ func handleZSCORE(ctx context.Context, cmd []string, server utils.Server, conn *
         <span class="cov8" title="1">key := keys[0]
 
         if !server.KeyExists(key) </span><span class="cov8" title="1">{
-                return []byte("$-1\r\n\r\n"), nil
+                return []byte("$-1\r\n"), nil
         }</span>
         <span class="cov8" title="1">if _, err = server.KeyRLock(ctx, key); err != nil </span><span class="cov0" title="0">{
                 return nil, err
@@ -4599,12 +4729,12 @@ func handleZSCORE(ctx context.Context, cmd []string, server utils.Server, conn *
         }</span>
         <span class="cov8" title="1">member := set.Get(Value(cmd[2]))
         if !member.exists </span><span class="cov8" title="1">{
-                return []byte("$-1\r\n\r\n"), nil
+                return []byte("$-1\r\n"), nil
         }</span>
 
         <span class="cov8" title="1">score := strconv.FormatFloat(float64(member.score), 'f', -1, 64)
 
-        return []byte(fmt.Sprintf("$%d\r\n%s\r\n\r\n", len(score), score)), nil</span>
+        return []byte(fmt.Sprintf("$%d\r\n%s\r\n", len(score), score)), nil</span>
 }
 
 func handleZREMRANGEBYSCORE(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
@@ -4628,7 +4758,7 @@ func handleZREMRANGEBYSCORE(ctx context.Context, cmd []string, server utils.Serv
         }</span>
 
         <span class="cov8" title="1">if !server.KeyExists(key) </span><span class="cov8" title="1">{
-                return []byte(":0\r\n\r\n"), nil
+                return []byte(":0\r\n"), nil
         }</span>
 
         <span class="cov8" title="1">if _, err = server.KeyLock(ctx, key); err != nil </span><span class="cov0" title="0">{
@@ -4648,7 +4778,7 @@ func handleZREMRANGEBYSCORE(ctx context.Context, cmd []string, server utils.Serv
                 }</span>
         }
 
-        <span class="cov8" title="1">return []byte(fmt.Sprintf(":%d\r\n\r\n", deletedCount)), nil</span>
+        <span class="cov8" title="1">return []byte(fmt.Sprintf(":%d\r\n", deletedCount)), nil</span>
 }
 
 func handleZREMRANGEBYRANK(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
@@ -4670,7 +4800,7 @@ func handleZREMRANGEBYRANK(ctx context.Context, cmd []string, server utils.Serve
         }</span>
 
         <span class="cov8" title="1">if !server.KeyExists(key) </span><span class="cov8" title="1">{
-                return []byte(":0\r\n\r\n"), nil
+                return []byte(":0\r\n"), nil
         }</span>
 
         <span class="cov8" title="1">if _, err = server.KeyLock(ctx, key); err != nil </span><span class="cov0" title="0">{
@@ -4713,7 +4843,7 @@ func handleZREMRANGEBYRANK(ctx context.Context, cmd []string, server utils.Serve
                 }</span>
         }
 
-        <span class="cov8" title="1">return []byte(fmt.Sprintf(":%d\r\n\r\n", deletedCount)), nil</span>
+        <span class="cov8" title="1">return []byte(fmt.Sprintf(":%d\r\n", deletedCount)), nil</span>
 }
 
 func handleZREMRANGEBYLEX(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
@@ -4727,7 +4857,7 @@ func handleZREMRANGEBYLEX(ctx context.Context, cmd []string, server utils.Server
         maximum := cmd[3]
 
         if !server.KeyExists(key) </span><span class="cov8" title="1">{
-                return []byte(":0\r\n\r\n"), nil
+                return []byte(":0\r\n"), nil
         }</span>
 
         <span class="cov8" title="1">if _, err = server.KeyLock(ctx, key); err != nil </span><span class="cov0" title="0">{
@@ -4745,7 +4875,7 @@ func handleZREMRANGEBYLEX(ctx context.Context, cmd []string, server utils.Server
         // Check if all the members have the same score. If not, return 0
         for i := 0; i &lt; len(members)-1; i++ </span><span class="cov8" title="1">{
                 if members[i].score != members[i+1].score </span><span class="cov8" title="1">{
-                        return []byte(":0\r\n\r\n"), nil
+                        return []byte(":0\r\n"), nil
                 }</span>
         }
 
@@ -4760,7 +4890,7 @@ func handleZREMRANGEBYLEX(ctx context.Context, cmd []string, server utils.Server
                 }</span>
         }
 
-        <span class="cov8" title="1">return []byte(fmt.Sprintf(":%d\r\n\r\n", deletedCount)), nil</span>
+        <span class="cov8" title="1">return []byte(fmt.Sprintf(":%d\r\n", deletedCount)), nil</span>
 }
 
 func handleZRANGE(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
@@ -4825,7 +4955,7 @@ func handleZRANGE(ctx context.Context, cmd []string, server utils.Server, conn *
         }
 
         <span class="cov8" title="1">if !server.KeyExists(key) </span><span class="cov0" title="0">{
-                return []byte("*0\r\n\r\n"), nil
+                return []byte("*0\r\n"), nil
         }</span>
 
         <span class="cov8" title="1">if _, err = server.KeyRLock(ctx, key); err != nil </span><span class="cov0" title="0">{
@@ -4839,7 +4969,7 @@ func handleZRANGE(ctx context.Context, cmd []string, server utils.Server, conn *
         }</span>
 
         <span class="cov8" title="1">if offset &gt; set.Cardinality() </span><span class="cov0" title="0">{
-                return []byte("*0\r\n\r\n"), nil
+                return []byte("*0\r\n"), nil
         }</span>
         <span class="cov8" title="1">if count &lt; 0 </span><span class="cov8" title="1">{
                 count = set.Cardinality() - offset
@@ -4859,7 +4989,7 @@ func handleZRANGE(ctx context.Context, cmd []string, server utils.Server, conn *
                 // If policy is BYLEX, all the elements must have the same score
                 for i := 0; i &lt; len(members)-1; i++ </span><span class="cov8" title="1">{
                         if members[i].score != members[i+1].score </span><span class="cov8" title="1">{
-                                return []byte("*0\r\n\r\n"), nil
+                                return []byte("*0\r\n"), nil
                         }</span>
                 }
                 <span class="cov8" title="1">slices.SortFunc(members, func(a, b MemberParam) int </span><span class="cov8" title="1">{
@@ -4889,10 +5019,8 @@ func handleZRANGE(ctx context.Context, cmd []string, server utils.Server, conn *
         }
 
         <span class="cov8" title="1">res := fmt.Sprintf("*%d", len(resultMembers))
-        if len(resultMembers) == 0 </span><span class="cov0" title="0">{
-                res += "\r\n\r\n"
-        }</span>
-        <span class="cov8" title="1">for _, m := range resultMembers </span><span class="cov8" title="1">{
+
+        for _, m := range resultMembers </span><span class="cov8" title="1">{
                 if withscores </span><span class="cov8" title="1">{
                         res += fmt.Sprintf("\r\n*2\r\n$%d\r\n%s\r\n+%s", len(m.value), m.value, strconv.FormatFloat(float64(m.score), 'f', -1, 64))
                 }</span> else<span class="cov8" title="1"> {
@@ -4900,7 +5028,7 @@ func handleZRANGE(ctx context.Context, cmd []string, server utils.Server, conn *
                 }</span>
         }
 
-        <span class="cov8" title="1">res += "\r\n\r\n"
+        <span class="cov8" title="1">res += "\r\n"
 
         return []byte(res), nil</span>
 }
@@ -4964,7 +5092,7 @@ func handleZRANGESTORE(ctx context.Context, cmd []string, server utils.Server, c
         }
 
         <span class="cov8" title="1">if !server.KeyExists(source) </span><span class="cov0" title="0">{
-                return []byte("*0\r\n\r\n"), nil
+                return []byte("*0\r\n"), nil
         }</span>
 
         <span class="cov8" title="1">if _, err = server.KeyRLock(ctx, source); err != nil </span><span class="cov0" title="0">{
@@ -4978,7 +5106,7 @@ func handleZRANGESTORE(ctx context.Context, cmd []string, server utils.Server, c
         }</span>
 
         <span class="cov8" title="1">if offset &gt; set.Cardinality() </span><span class="cov0" title="0">{
-                return []byte(":0\r\n\r\n"), nil
+                return []byte(":0\r\n"), nil
         }</span>
         <span class="cov8" title="1">if count &lt; 0 </span><span class="cov8" title="1">{
                 count = set.Cardinality() - offset
@@ -4998,7 +5126,7 @@ func handleZRANGESTORE(ctx context.Context, cmd []string, server utils.Server, c
                 // If policy is BYLEX, all the elements must have the same score
                 for i := 0; i &lt; len(members)-1; i++ </span><span class="cov8" title="1">{
                         if members[i].score != members[i+1].score </span><span class="cov8" title="1">{
-                                return []byte(":0\r\n\r\n"), nil
+                                return []byte(":0\r\n"), nil
                         }</span>
                 }
                 <span class="cov8" title="1">slices.SortFunc(members, func(a, b MemberParam) int </span><span class="cov8" title="1">{
@@ -5042,7 +5170,7 @@ func handleZRANGESTORE(ctx context.Context, cmd []string, server utils.Server, c
 
         server.SetValue(ctx, destination, newSortedSet)
 
-        return []byte(fmt.Sprintf(":%d\r\n\r\n", newSortedSet.Cardinality())), nil</span>
+        return []byte(fmt.Sprintf(":%d\r\n", newSortedSet.Cardinality())), nil</span>
 }
 
 func handleZUNION(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
@@ -5094,7 +5222,7 @@ func handleZUNION(ctx context.Context, cmd []string, server utils.Server, conn *
                 }</span>
         }
 
-        <span class="cov8" title="1">res += "\r\n\r\n"
+        <span class="cov8" title="1">res += "\r\n"
 
         return []byte(res), nil</span>
 }
@@ -5160,7 +5288,7 @@ func handleZUNIONSTORE(ctx context.Context, cmd []string, server utils.Server, c
 
         server.SetValue(ctx, destination, union)
 
-        return []byte(fmt.Sprintf(":%d\r\n\r\n", union.Cardinality())), nil</span>
+        return []byte(fmt.Sprintf(":%d\r\n", union.Cardinality())), nil</span>
 }
 
 func Commands() []utils.Command <span class="cov0" title="0">{
@@ -6339,7 +6467,7 @@ func handleSetRange(ctx context.Context, cmd []string, server utils.Server, conn
                 }</span>
                 <span class="cov8" title="1">server.SetValue(ctx, key, newStr)
                 server.KeyUnlock(key)
-                return []byte(fmt.Sprintf(":%d\r\n\r\n", len(newStr))), nil</span>
+                return []byte(fmt.Sprintf(":%d\r\n", len(newStr))), nil</span>
         }
 
         <span class="cov8" title="1">if _, err := server.KeyLock(ctx, key); err != nil </span><span class="cov0" title="0">{
@@ -6356,14 +6484,14 @@ func handleSetRange(ctx context.Context, cmd []string, server utils.Server, conn
         <span class="cov8" title="1">if offset &gt;= len(str) </span><span class="cov8" title="1">{
                 newStr = str + newStr
                 server.SetValue(ctx, key, newStr)
-                return []byte(fmt.Sprintf(":%d\r\n\r\n", len(newStr))), nil
+                return []byte(fmt.Sprintf(":%d\r\n", len(newStr))), nil
         }</span>
 
         // If the offset is &lt; 0, prepend the new string to the old one.
         <span class="cov8" title="1">if offset &lt; 0 </span><span class="cov8" title="1">{
                 newStr = newStr + str
                 server.SetValue(ctx, key, newStr)
-                return []byte(fmt.Sprintf(":%d\r\n\r\n", len(newStr))), nil
+                return []byte(fmt.Sprintf(":%d\r\n", len(newStr))), nil
         }</span>
 
         <span class="cov8" title="1">strRunes := []rune(str)
@@ -6382,7 +6510,7 @@ func handleSetRange(ctx context.Context, cmd []string, server utils.Server, conn
 
         <span class="cov8" title="1">server.SetValue(ctx, key, string(strRunes))
 
-        return []byte(fmt.Sprintf(":%d\r\n\r\n", len(strRunes))), nil</span>
+        return []byte(fmt.Sprintf(":%d\r\n", len(strRunes))), nil</span>
 }
 
 func handleStrLen(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
@@ -6394,7 +6522,7 @@ func handleStrLen(ctx context.Context, cmd []string, server utils.Server, conn *
         <span class="cov8" title="1">key := keys[0]
 
         if !server.KeyExists(key) </span><span class="cov8" title="1">{
-                return []byte(":0\r\n\r\n"), nil
+                return []byte(":0\r\n"), nil
         }</span>
 
         <span class="cov8" title="1">if _, err := server.KeyRLock(ctx, key); err != nil </span><span class="cov0" title="0">{
@@ -6408,7 +6536,7 @@ func handleStrLen(ctx context.Context, cmd []string, server utils.Server, conn *
                 return nil, fmt.Errorf("value at key %s is not a string", key)
         }</span>
 
-        <span class="cov8" title="1">return []byte(fmt.Sprintf(":%d\r\n\r\n", len(value))), nil</span>
+        <span class="cov8" title="1">return []byte(fmt.Sprintf(":%d\r\n", len(value))), nil</span>
 }
 
 func handleSubStr(ctx context.Context, cmd []string, server utils.Server, conn *net.Conn) ([]byte, error) <span class="cov8" title="1">{
@@ -6471,7 +6599,7 @@ func handleSubStr(ctx context.Context, cmd []string, server utils.Server, conn *
                 <span class="cov8" title="1">str = res</span>
         }
 
-        <span class="cov8" title="1">return []byte(fmt.Sprintf("$%d\r\n%s\r\n\r\n", len(str), str)), nil</span>
+        <span class="cov8" title="1">return []byte(fmt.Sprintf("$%d\r\n%s\r\n", len(str), str)), nil</span>
 }
 
 func Commands() []utils.Command <span class="cov0" title="0">{
@@ -7116,7 +7244,7 @@ import (
 )
 
 type AppendReadWriter interface {
-        io.ReadWriter
+        io.ReadWriteSeeker
         io.Closer
         Truncate(size int64) error
         Sync() error
@@ -7202,7 +7330,9 @@ func NewAppendStore(options ...func(store *AppendStore)) *AppendStore <span clas
 func (store *AppendStore) Write(command []byte) error <span class="cov0" title="0">{
         store.mut.Lock()
         defer store.mut.Unlock()
-        if _, err := store.rw.Write(command); err != nil </span><span class="cov0" title="0">{
+        // Add new line before writing to AOF file.
+        out := append(command, []byte("\r\n")...)
+        if _, err := store.rw.Write(out); err != nil </span><span class="cov0" title="0">{
                 return err
         }</span>
         <span class="cov0" title="0">if strings.EqualFold(store.strategy, "always") </span><span class="cov0" title="0">{
@@ -7259,6 +7389,10 @@ func (store *AppendStore) Truncate() error <span class="cov0" title="0">{
         store.mut.Lock()
         defer store.mut.Unlock()
         if err := store.rw.Truncate(0); err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+        // Seek to the beginning of the file after truncating
+        <span class="cov0" title="0">if _, err := store.rw.Seek(0, 0); err != nil </span><span class="cov0" title="0">{
                 return err
         }</span>
         <span class="cov0" title="0">return nil</span>
@@ -7396,6 +7530,10 @@ func (store *PreambleStore) Restore() error <span class="cov0" title="0">{
         <span class="cov0" title="0">b, err := io.ReadAll(store.rw)
         if err != nil </span><span class="cov0" title="0">{
                 return err
+        }</span>
+
+        <span class="cov0" title="0">if len(b) &lt;= 0 </span><span class="cov0" title="0">{
+                return nil
         }</span>
 
         <span class="cov0" title="0">state := make(map[string]interface{})
@@ -7600,7 +7738,9 @@ func (server *Server) handleCommand(ctx context.Context, message []byte, conn *n
                 return nil, err
         }</span>
 
-        <span class="cov0" title="0">command, err := server.getCommand(cmd[0])
+        <span class="cov0" title="0">fmt.Println(cmd)
+
+        command, err := server.getCommand(cmd[0])
         if err != nil </span><span class="cov0" title="0">{
                 return nil, err
         }</span>
@@ -7875,6 +8015,7 @@ func (server *Server) handleConnection(ctx context.Context, conn net.Conn) <span
 
                 if err != nil &amp;&amp; errors.Is(err, io.EOF) </span><span class="cov0" title="0">{
                         // Connection closed
+                        log.Println(err)
                         break</span>
                 }
 
@@ -7885,8 +8026,12 @@ func (server *Server) handleConnection(ctx context.Context, conn net.Conn) <span
 
                 <span class="cov0" title="0">res, err := server.handleCommand(ctx, message, &amp;conn, false)
 
-                if err != nil </span><span class="cov0" title="0">{
-                        if _, err = w.Write([]byte(fmt.Sprintf("-Error %s\r\n\r\n", err.Error()))); err != nil </span><span class="cov0" title="0">{
+                if err != nil &amp;&amp; errors.Is(err, io.EOF) </span><span class="cov0" title="0">{
+                        break</span>
+                }
+
+                <span class="cov0" title="0">if err != nil </span><span class="cov0" title="0">{
+                        if _, err = w.Write([]byte(fmt.Sprintf("-Error %s\r\n", err.Error()))); err != nil </span><span class="cov0" title="0">{
                                 log.Println(err)
                         }</span>
                         <span class="cov0" title="0">continue</span>
@@ -7894,12 +8039,14 @@ func (server *Server) handleConnection(ctx context.Context, conn net.Conn) <span
 
                 <span class="cov0" title="0">chunkSize := 1024
 
-                if len(res) &lt;= chunkSize </span><span class="cov0" title="0">{
-                        _, err = w.Write(res)
-                        if err != nil </span><span class="cov0" title="0">{
-                                log.Println(err)
-                        }</span>
-                        <span class="cov0" title="0">continue</span>
+                // If the length of the response is 0, return nothing to the client
+                if len(res) == 0 </span><span class="cov0" title="0">{
+                        continue</span>
+                }
+
+                <span class="cov0" title="0">if len(res) &lt;= chunkSize </span><span class="cov0" title="0">{
+                        _, _ = w.Write(res)
+                        continue</span>
                 }
 
                 // If the response is large, send it in chunks.
@@ -7907,8 +8054,11 @@ func (server *Server) handleConnection(ctx context.Context, conn net.Conn) <span
                 for </span><span class="cov0" title="0">{
                         // If the current start index is less than chunkSize from length, return the remaining bytes.
                         if len(res)-1-startIndex &lt; chunkSize </span><span class="cov0" title="0">{
-                                _, _ = w.Write(res[startIndex:])
-                                break</span>
+                                _, err = w.Write(res[startIndex:])
+                                if err != nil </span><span class="cov0" title="0">{
+                                        log.Println(err)
+                                }</span>
+                                <span class="cov0" title="0">break</span>
                         }
                         <span class="cov0" title="0">n, _ := w.Write(res[startIndex : startIndex+chunkSize])
                         if n &lt; chunkSize </span><span class="cov0" title="0">{
@@ -8520,7 +8670,9 @@ func (server *MockServer) SetData(key string, value interface{}) <span class="co
 		<pre class="file" id="file36" style="display: none">package utils
 
 import (
+        "bufio"
         "bytes"
+        "errors"
         "io"
         "log"
         "math/big"
@@ -8551,60 +8703,45 @@ func AdaptType(s string) interface{} <span class="cov8" title="1">{
         return f</span>
 }
 
-func Filter[T any](arr []T, test func(elem T) bool) (res []T) <span class="cov8" title="1">{
-        for _, e := range arr </span><span class="cov8" title="1">{
-                if test(e) </span><span class="cov8" title="1">{
-                        res = append(res, e)
-                }</span>
-        }
-        <span class="cov8" title="1">return</span>
-}
-
 func Decode(raw []byte) ([]string, error) <span class="cov0" title="0">{
-        rd := resp.NewReader(bytes.NewBuffer(raw))
-        var res []string
+        reader := resp.NewReader(bytes.NewReader(raw))
 
-        v, _, err := rd.ReadValue()
-
+        value, _, err := reader.ReadValue()
         if err != nil </span><span class="cov0" title="0">{
                 return nil, err
         }</span>
 
-        <span class="cov0" title="0">if slices.Contains([]string{"SimpleString", "Integer", "Error"}, v.Type().String()) </span><span class="cov0" title="0">{
-                return []string{v.String()}, nil
+        <span class="cov0" title="0">var res []string
+        for i := 0; i &lt; len(value.Array()); i++ </span><span class="cov0" title="0">{
+                res = append(res, value.Array()[i].String())
         }</span>
-
-        <span class="cov0" title="0">if v.Type().String() == "Array" </span><span class="cov0" title="0">{
-                for _, elem := range v.Array() </span><span class="cov0" title="0">{
-                        res = append(res, elem.String())
-                }</span>
-        }
 
         <span class="cov0" title="0">return res, nil</span>
 }
 
 func ReadMessage(r io.Reader) ([]byte, error) <span class="cov0" title="0">{
-        delim := []byte{'\r', '\n', '\r', '\n'}
-        buffSize := 8
-        buff := make([]byte, buffSize)
+        reader := bufio.NewReader(r)
 
-        var n int
-        var err error
         var res []byte
 
+        chunk := make([]byte, 8192)
+
         for </span><span class="cov0" title="0">{
-                n, err = r.Read(buff)
-                res = append(res, buff...)
-                if n &lt; buffSize || err != nil </span><span class="cov0" title="0">{
+                n, err := reader.Read(chunk)
+                if err != nil &amp;&amp; errors.Is(err, io.EOF) </span><span class="cov0" title="0">{
                         break</span>
                 }
-                <span class="cov0" title="0">if bytes.Equal(buff[len(buff)-4:], delim) </span><span class="cov0" title="0">{
+                <span class="cov0" title="0">if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                <span class="cov0" title="0">res = append(res, chunk...)
+                if n &lt; len(chunk) </span><span class="cov0" title="0">{
                         break</span>
                 }
-                <span class="cov0" title="0">clear(buff)</span>
+                <span class="cov0" title="0">clear(chunk)</span>
         }
 
-        <span class="cov0" title="0">return res, err</span>
+        <span class="cov0" title="0">return bytes.Trim(res, "\x00"), nil</span>
 }
 
 func RetryBackoff(b retry.Backoff, maxRetries uint64, jitter, cappedDuration, maxDuration time.Duration) retry.Backoff <span class="cov0" title="0">{
