@@ -1,4 +1,4 @@
-EchoVault aims to be highly configurable. It provides the following configuration options to you:
+EchoVault is highly configurable. It provides the following configuration options to you:
 
 Flag: `--config`<br/>
 Type: `string/path`<br/>
@@ -22,11 +22,11 @@ Description: The password used to authorize the default user to run commands. Th
 
 Flag: `--tls`<br/>
 Type: `boolean`<br/>
-Description: Require a TLS connection with a client. The default is `false`.
+Description: A TLS connection with a client is required. The default is `false`.
 
 Flag: `mtls`<br/>
 Type: `boolean`<br/>
-Description: Require mTLS connection with client. It is useful when the client needs to be verified as well as the server. If `--tls` and `mtls` are provided, `--mtls` will take higher priority. The default is `false`.
+Description: Require mTLS connection with client. It is useful when the client and the server need to verify each other. If `--tls` and `mtls` are provided, `--mtls` will take higher priority. The default is `false`.
 
 Flag: `--cert-key-pair`<br/>
 Type: `string`<br/>
@@ -34,11 +34,11 @@ Description: The cert/key pair used by the server to authenticate itself to the 
 
 Flag: `--client-ca`<br/>
 Type: `string`<br/>
-Description: The path to the RootCA used to verify client certs when the `--mtls` flag is provided to enable verifying the client. This flag can be passed multiple times with paths to multiple client RootCAs.
+Description: The path to the RootCA that is used to verify client certs when the `--mtls` flag is provided to enable verifying the client. This flag can be passed multiple times with paths to several client RootCAs.
 
 Flag: `--server-id`<br/>
 Type: `string`<br/>
-Description: If this node is going to be part of a raft replication cluster, then this flag provides the server id to use within the cluster configuration. This ID must be unique to all the other nodes' IDs in the cluster.
+Description: If this node is part of a raft replication cluster, then this flag provides the server ID to use within the cluster configuration. This ID must be unique to all the other nodes' IDs in the cluster.
 
 Flag: `--join-addr`<br/>
 Type: `string`<br/>
@@ -48,13 +48,13 @@ Flag: `--raft-port`<br/>
 Type: `integer`<br/>
 Description: If starting a node in a raft replication cluster, this port will be used for communication between nodes on the raft layer. The default is `7481`.
 
-Flag: `--memebrlist-port`<br/>
+Flag: `--memberlist-port`<br/>
 Type: `integer`<br/>
 Description. If starting a node in a replication cluster, this port is used for communication between nodes on the memberlist layer. The default is `7946`.
 
 Flag: `--in-memory`<br/>
 Type: `boolean`<br/>
-Description: If starting a node in a raft replication cluster, this directs the raft layer to store logs and snapshots in memory. Only recommended in test mode. Default is `false`.
+Description: When starting a node in a raft replication cluster, this directs the raft layer to store logs and snapshots in memory. It is only recommended in test mode. The default is `false`.
 
 Flag: `--data-dir`<br/>
 Type: `string`<br/>
@@ -82,11 +82,37 @@ Description: Determines whether to restore from a snapshot on startup. The defau
 
 Flag: `--restore-aof`<br/>
 Type: `boolean`<br/>
-Description: Determines whether to restore from an aof file on startup. If both this flag and `--restore-snapshot` are provided. This flag will take higher priority.
+Description: This flag determines whether to restore from an aof file on startup. If both this flag and `--restore-snapshot` are provided, this flag will take higher priority.
 
 Flag: `--forward-commands`<br/>
 Type: `boolean`<br/>
-Description: This flag allows you to send write commands to any node in the cluster and the node will forward the command to the cluster leader. When this is false, write commands can only be accepted by the leader. The default is `false`.
+Description: This flag allows you to send write commands to any node in the cluster. The node will forward the command to the cluster leader. When this is false, write commands can only be accepted by the leader. The default is `false`.
+
+Flag: `--max-memory`<br/>
+Type: `string`<br/>
+Examples: "200mb", "8gb", "1tb"<br/>
+Description: The maximum memory usage that EchoVault should observe. Once this limit is reached, the chosen key eviction strategy is triggered. The default is no limit.
+
+Flag: `--eviction-policy`<br/>
+Type: `string`<br/>
+Description: This flag allows you to choose the key eviction strategy when the maximum memory is reached. The flag accepts the following options:<br/>
+1) noeviction - Do not evict any keys even when max-memory is exceeded. All new write operations will be rejected. This is the default eviction strategy.
+2) allkeys-lfu - Evict the least frequently used keys when max-memory is exceeded.
+3) allkeys-lru - Evict the least recently used keys when max-memory is exceeded.
+4) volatile-lfu - Evict the least frequently used keys with an expiration when max-memory is exceeded.
+5) volatile-lru - Evict the least recently used keys with an expiration when max-memory is exceeded.
+6) allkeys-random - Evict random keys until we get under the max-memory limit when max-memory is exceeded.
+7) volatile-random - Evict random keys with an expiration when max-memory is exceeded.
+
+Flag: `--eviction-sample`<br/>
+Type: `integer`<br/>
+Description: An integer specifying the number of keys to sample when checking for expired keys. By default, EchoVault will sample 20 keys. The sampling is repeated if the number of expired keys found exceeds 20%.
+
+Flag: `--eviction-interval`<br/>
+Type: `string`<br/>
+Example: "10s", "5m30s", "100ms"<br/>
+Description: The interval between each sampling of keys to evict. By default, this happens every 100 milliseconds.
+
 
 
 
